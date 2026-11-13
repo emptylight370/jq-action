@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "skills": {
+    "issue-triage": {
+      "source": "emptylight370/personal-skills",
+      "sourceType": "github",
+      "skillPath": "issue-triage/SKILL.md",
+      "computedHash": "9c5af47a9a855e035a740484c88ff3c6c132c1a528d069f505c0cb7f62a82567"
+    }
+  }
+}
