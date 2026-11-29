@@ -72,6 +72,36 @@ jobs:
           filter: "{a:1}"
           options: --compact-output
 
+      - name: "Step 7: Invalid filter syntax (expected to fail)"
+        id: step7
+        continue-on-error: true
+        uses: ./
+        with:
+          data: '{"a":1}'
+          filter: ".a["
+
+      - name: "Step 8: Type error filter (expected to fail)"
+        id: step8
+        continue-on-error: true
+        uses: ./
+        with:
+          data: metadata.json
+          filter: ".version[]"
+
+      - name: Assert expected-failure steps
+        shell: bash
+        run: |
+          echo "Step 7 outcome: ${{ steps.step7.outcome }}"
+          echo "Step 8 outcome: ${{ steps.step8.outcome }}"
+          if [ "${{ steps.step7.outcome }}" != "failure" ]; then
+            echo "::error::Step 7 should have failed"
+            exit 1
+          fi
+          if [ "${{ steps.step8.outcome }}" != "failure" ]; then
+            echo "::error::Step 8 should have failed"
+            exit 1
+          fi
+
       - name: Show output
         shell: bash
         run: |
