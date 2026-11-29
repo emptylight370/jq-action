@@ -133,6 +133,12 @@ url = "https://github.com/evilmartians/lefthook/releases/download/v2.2.4/lefthoo
 url_api = "https://api.github.com/repos/evilmartians/lefthook/releases/assets/795192869"
 provenance = "github-attestations"
 
+[[tools."npm:@action-validator/cli"]]
+version = "0.6.0"
+aube = { path = ".mise/locks/npm-action-validator-cli/0.6.0", digest = "sha256:9306b6ea8621e2be780d0cd5704fa6950047428f2e233b52ec92264fdf96e7a1" }
+backend = "npm:@action-validator/cli"
+specifiers = ["latest"]
+
 [[tools.prettier]]
 version = "3.10.1"
 aube = { path = ".mise/locks/prettier/3.10.1", digest = "sha256:2d1e8d35e9c42e9df167e305f2f8d5fc6fa8ab982cf1070a7e5148d73b5c5534" }

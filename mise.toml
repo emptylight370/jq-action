@@ -1,6 +1,7 @@
 [tools]
 git-cliff = "latest"
 lefthook = "latest"
+"npm:@action-validator/cli" = "latest"
 prettier = "latest"
 
 [deps.lefthook]

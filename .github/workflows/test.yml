@@ -7,6 +7,7 @@ on:
     paths:
       - action.yml
       - .github/workflows/test.yml
+      - scripts/runjq.sh
   workflow_dispatch:
   schedule:
     - cron: 0 0 1 * *
