@@ -105,7 +105,7 @@ printf 'multiline=true\n' >> "$GITHUB_OUTPUT"
 
 Single-line results use plain `result=$RESULT` output with `multiline=false`.
 
-**Windows caveat**: on Windows runners the runner joins multiline output values with CRLF (`\r\n`, platform newline) — consumers comparing values must normalize line endings (e.g. `tr -d '\r'`) before exact matching. Single-line values are unaffected.
+**Windows caveat**: on Windows runners (a) the preinstalled `jq.exe` writes CRLF line endings (C-runtime text mode), so `scripts/runjq.sh` normalizes jq stdout at capture time with `sed 's/\r$//'` — this strips only line-end CR and preserves data-carriage returns inside raw strings; and (b) the runner joins multiline output values with CRLF (`\r\n`, platform newline) — consumers comparing values must normalize line endings (e.g. `tr -d '\r'`) before exact matching. Single-line values are unaffected by (b).
 
 ### Input Validation
 

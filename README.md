@@ -17,10 +17,10 @@ Run jq command in GitHub Actions and return process result.
 | --------- | -------- | ------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `data`    | ✅ Yes   | string  | -       | Processed as a JSON string first, then as one or more file paths (one per line, blank lines/indentation/CRLF tolerated) if not valid JSON                      |
 | `filter`  | ✅ Yes   | string  | -       | jq filter expression, see [jq documentation](https://jqlang.org/manual/#basic-filters)                                                                        |
-| `raw`     | ❌ No    | boolean | `true`  | Raw output mode. Set to `true` to return non-JSON string(with `-r` symbol)                                                                                    |
+| `raw`     | ❌ No    | boolean | `true`  | Raw output mode. Set to `true` to return non-JSON string(with `-r` symbol).<br/>Multiline raw output always uses LF line endings on every platform (CR at line ends is normalized).                                                                                    |
 | `options` | ❌ No    | string  | -       | Extra options appended to the jq command. see [jq options](https://jqlang.org/manual/#invoking-jq)<br/>Note: the input is split by spaces, `"a b"->["a","b"]` |
 | `args`    | ❌ No    | string (JSON object) | - | JSON object whose keys become jq variables via `--argjson`, values keep their JSON types. Keys must be valid jq variable names. Example: `'{"name": "John Doe"}'` provides `$name` as the string `"John Doe"` |
-| `output`  | ❌ No    | string  | -       | Write the jq result to this file (overwritten if it exists). Set it to the same path as `data` to update the file in-place.<br/>The result is still returned via the `result` output. File content follows `raw`/`options` (set `raw: "false"` to keep valid JSON) |
+| `output`  | ❌ No    | string  | -       | Write the jq result to this file (overwritten if it exists). Set it to the same path as `data` to update the file in-place.<br/>The result is still returned via the `result` output. File content follows `raw`/`options` (set `raw: "false"` to keep valid JSON).<br/>Written files always use LF line endings (Windows included) |
 
 > [!TIP]
 > When you need to pass `--null-input` option, please set `data` parameter to `'null'/"null"`. Then you don't need to pass `--null-input` option.

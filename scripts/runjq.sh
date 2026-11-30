@@ -91,7 +91,8 @@ done <<< "$INPUT_DATA"
 # 检查是否为合法 JSON 字符串
 if printf '%s\n' "$INPUT_DATA" | jq . > /dev/null 2>&1; then
   # 是合法的 JSON 字符串
-  RESULT=$(printf '%s\n' "$INPUT_DATA" | jq "${JQ_ARGS[@]}" "$INPUT_FILTER" 2>"$STDERR_FILE") || {
+  # Windows 的 jq.exe 以文本模式输出 CRLF，捕获时统一归一化为 LF（仅剥行尾 \r，保留数据中的裸 \r）
+  RESULT=$(printf '%s\n' "$INPUT_DATA" | jq "${JQ_ARGS[@]}" "$INPUT_FILTER" 2>"$STDERR_FILE" | sed 's/\r$//') || {
     replay_stderr
     STDERR_SUMMARY=$(stderr_summary)
     if [ -n "$STDERR_SUMMARY" ]; then
@@ -110,7 +111,7 @@ elif [ "${#DATA_CANDIDATES[@]}" -gt 0 ]; then
       exit 1
     }
   done
-  RESULT=$(jq "${JQ_ARGS[@]}" "$INPUT_FILTER" "${DATA_CANDIDATES[@]}" 2>"$STDERR_FILE") || {
+  RESULT=$(jq "${JQ_ARGS[@]}" "$INPUT_FILTER" "${DATA_CANDIDATES[@]}" 2>"$STDERR_FILE" | sed 's/\r$//') || {
     replay_stderr
     STDERR_SUMMARY=$(stderr_summary)
     if [ -n "$STDERR_SUMMARY" ]; then
