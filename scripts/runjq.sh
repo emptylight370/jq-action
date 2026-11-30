@@ -46,10 +46,9 @@ replay_stderr() {
   fi
 }
 
-# 归一化 raw 输入（忽略大小写与空白）：仅 "true" 启用 -r，其余值按非 raw 处理
-# 纯 bash 参数展开，避免 fork 管道
-RAW_NORMALIZED="${INPUT_RAW//[[:space:]]/}"
-RAW_NORMALIZED="${RAW_NORMALIZED,,}"
+# 归一化 raw 输入（忽略大小写与空白）：仅 "true" 启用 -r，其余值按非 raw 处理。
+# 不用 ${var,,}（bash 4.0+）：macOS runner 的 shell: bash 是系统自带的 /bin/bash 3.2，会报 bad substitution
+RAW_NORMALIZED=$(printf '%s' "$INPUT_RAW" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')
 
 # 将所有参数转换为数组
 JQ_ARGS=()
