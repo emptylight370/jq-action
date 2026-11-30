@@ -25,7 +25,7 @@ Cost: variable names are decoupled from input names (`inputs.raw` → `INPUT_RAW
 
 ## 3. Decision 2: raw normalization
 
-`raw` is boolean in spirit but GitHub inputs are always strings; users may pass `TRUE`, ` true `, `True`. Normalization strips all whitespace and lowercases; only `"true"` enables `-r`, everything else is treated as non-raw (rather than erroring) — **tolerant rather than strict**, because the worst outcome of a mistake is just quoted output, not worth a hard failure.
+`raw` is boolean in spirit but GitHub inputs are always strings; users may pass `TRUE`, `true`, `True`. Normalization strips all whitespace and lowercases; only `"true"` enables `-r`, everything else is treated as non-raw (rather than erroring) — **tolerant rather than strict**, because the worst outcome of a mistake is just quoted output, not worth a hard failure.
 
 > Evolution note: this was once "simplified" to bash 4.0's `${var,,}` expansion, which failed silently on macOS's system bash 3.2 with `bad substitution` (steps falsely reported success). It was reverted to the `tr` pipeline. The lesson is codified in AGENTS.md Portability: this script's syntax domain is limited to bash 3.2.
 

@@ -5,13 +5,20 @@ pre-commit:
         # 仅在修改了version的时候执行
         - run: $(! git diff --cached -U0 'metadata.json' | grep -q -F 'version')
       run: mise run changelog
-      fail_text: '请检查依赖安装状态，运行mise install安装依赖'
+      fail_text: "请检查依赖安装状态，运行mise install安装依赖"
 
     - name: Validate action metadata
       # action-validator 校验 action.yml 元数据（含 composite）；CLI 单次仅接受一个文件
       glob: "action.yml"
       run: action-validator {staged_files}
-      fail_text: 'action-validator 校验未通过，请检查 action.yml 结构'
+      fail_text: "action-validator 校验未通过，请检查 action.yml 结构"
+
+    - name: Format code
+      glob:
+        - "*.md"
+        - "*.{yml,yaml}"
+        - "*.json"
+      run: prettier -w {staged_files}
 # EXAMPLE USAGE:
 #
 #   Refer for explanation to following link:

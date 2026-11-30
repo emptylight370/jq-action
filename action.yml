@@ -45,6 +45,10 @@ outputs:
     description: Whether the jq result is multiline.
     value: ${{ steps.runjq.outputs.multiline }}
 
+  result-empty:
+    description: Whether the jq command produced no output at all.
+    value: ${{ steps.runjq.outputs.result-empty }}
+
 runs:
   # For more on composite actions, see:
   # https://docs.github.com/en/actions/sharing-automations/creating-actions/creating-a-composite-action

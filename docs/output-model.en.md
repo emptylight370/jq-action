@@ -15,12 +15,12 @@ Each line of the `$GITHUB_OUTPUT` file is `key=value`; values must not contain r
 
 ## 3. Option selection
 
-| Option | Approach | Drawback | Verdict |
-|--------|----------|----------|---------|
-| **heredoc delimiter** (adopted) | `result<<DELIM\n...\nDELIM` | Theoretical delimiter collision | ✅ Platform-native; values pass through unescaped, undistorted |
-| base64 encoding | `result=\<base64>` | Consumers must decode; poor experience | ❌ |
-| First line only + flag | Discard remaining lines | Information loss | ❌ |
-| Write temp file, pass path | Extra file convention | Detached from the composite output model | ❌ (the later `output` file writing is an explicit feature, which is different) |
+| Option                          | Approach                    | Drawback                                 | Verdict                                                                         |
+| ------------------------------- | --------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------- |
+| **heredoc delimiter** (adopted) | `result<<DELIM\n...\nDELIM` | Theoretical delimiter collision          | ✅ Platform-native; values pass through unescaped, undistorted                  |
+| base64 encoding                 | `result=\<base64>`          | Consumers must decode; poor experience   | ❌                                                                              |
+| First line only + flag          | Discard remaining lines     | Information loss                         | ❌                                                                              |
+| Write temp file, pass path      | Extra file convention       | Detached from the composite output model | ❌ (the later `output` file writing is an explicit feature, which is different) |
 
 ## 4. Delimiter collision protection
 
@@ -30,9 +30,9 @@ DELIMITER="JQMULTILINE$$_${RANDOM}_$(date +%s)"
 
 Three entropy sources: `$$` (process PID), `$RANDOM` (0–32767), `date +%s` (second timestamp). GITHUB_OUTPUT's heredoc syntax requires that the result body never contains the delimiter alone on a line — jq output hitting that combination is negligible. **Note: this is a theoretically collision-capable design, not a cryptographic guarantee**; for extreme cases, consumers can self-verify using the `multiline` flag.
 
-## 5. The multiline flag's downstream contract
+## 5. The multiline flag and the downstream contract
 
-When `multiline=true`, consumers must use heredoc syntax rather than direct interpolation:
+Output is always written in heredoc format (single- and multiline values share one path; runners do not append a trailing newline to heredoc bodies, so value semantics are unchanged); `multiline` is a **content line-count descriptor** (`true` ⟺ the value contains a newline) and no longer carries a format-selection role. The unified downstream contract is **always read via heredoc, never interpolate directly**:
 
 ```yaml
 - run: |
@@ -57,4 +57,4 @@ Key decisions made when file writing joined as a second output destination (impl
 
 ## 7. Known gaps and evolution
 
-- An empty-string `result` is indistinguishable from "no output" — a known limitation; precise detection would count jq stdout bytes rather than checking string length.
+- The empty-string `result` vs "no output" distinction is now provided by the `result-empty` output (zero-byte stdout detection, see README).

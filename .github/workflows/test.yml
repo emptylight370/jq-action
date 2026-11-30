@@ -306,6 +306,49 @@ jobs:
           fi
           echo "All args assertions passed."
 
+      - name: "Step 24: Empty result (result-empty true)"
+        id: step24
+        uses: ./
+        with:
+          data: '{"a":1}'
+          filter: ".nonexistent // empty"
+
+      - name: "Step 25: Raw empty string (result-empty false)"
+        id: step25
+        uses: ./
+        with:
+          data: '{"a":1}'
+          filter: '""'
+          raw: "true"
+
+      - name: Verify result-empty outputs
+        shell: bash
+        env:
+          R24: ${{ steps.step24.outputs.result }}
+          R25: ${{ steps.step25.outputs.result }}
+        run: |
+          if [ -n "$R24" ]; then
+            echo "::error::Step 24 result should be empty, got [$R24]"
+            exit 1
+          fi
+          if [ "${{ steps.step24.outputs.result-empty }}" != "true" ]; then
+            echo "::error::Step 24 result-empty should be true"
+            exit 1
+          fi
+          if [ "${{ steps.step24.outputs.multiline }}" != "false" ]; then
+            echo "::error::Step 24 multiline should be false"
+            exit 1
+          fi
+          if [ -n "$R25" ]; then
+            echo "::error::Step 25 result should be empty string"
+            exit 1
+          fi
+          if [ "${{ steps.step25.outputs.result-empty }}" != "false" ]; then
+            echo "::error::Step 25 result-empty should be false (one LF byte)"
+            exit 1
+          fi
+          echo "All result-empty assertions passed."
+
       - name: Assert all expected-failure steps
         shell: bash
         env:

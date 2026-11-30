@@ -14,12 +14,12 @@ Install mise (https://mise.jdx.dev/getting-started.html) and run `mise install` 
 
 ### Common Commands
 
-| Command              | Description                                                             |
-| -------------------- | ----------------------------------------------------------------------- |
-| `mise run changelog` | Generates changelog from conventional commits with `git cliff`, formats with prettier, then stages `changelog.md` via `git add` |
-| `mise run tag`       | Creates a signed version tag (`v1.2.1` style), deletes and re-creates a moving major tag (`v1`), pushes both to remote (defined in `.mise/tasks/tag.ps1`) |
-| `lefthook install`   | Install git hooks defined in `lefthook.yml`                             |
-| `action-validator action.yml` | Validate composite action metadata (via mise shim, installed as `npm:@action-validator/cli`) |
+| Command                       | Description                                                                                                                                               |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mise run changelog`          | Generates changelog from conventional commits with `git cliff`, formats with prettier, then stages `changelog.md` via `git add`                           |
+| `mise run tag`                | Creates a signed version tag (`v1.2.1` style), deletes and re-creates a moving major tag (`v1`), pushes both to remote (defined in `.mise/tasks/tag.ps1`) |
+| `lefthook install`            | Install git hooks defined in `lefthook.yml`                                                                                                               |
+| `action-validator action.yml` | Validate composite action metadata (via mise shim, installed as `npm:@action-validator/cli`)                                                              |
 
 Note: mise tasks are **PowerShell scripts** (`.mise/tasks/*.ps1`, `#!/usr/bin/env pwsh`) — they work cross-platform but require PowerShell.
 
@@ -28,7 +28,7 @@ Note: mise tasks are **PowerShell scripts** (`.mise/tasks/*.ps1`, `#!/usr/bin/en
 - Tests are defined in `.github/workflows/test.yml` and run **only on GitHub Actions** — there is no local test runner (local runs can be approximated with `act`, Linux matrix only)
 - Triggered on push to main (only when `action.yml`, `scripts/`, or the test workflow itself changes), manual `workflow_dispatch`, or monthly schedule (cron: `0 0 1 * *`)
 - Tests execute on matrix: ubuntu-latest, macos-latest, windows-latest (with `fail-fast: false`)
-- 23 feature steps (+ read-back steps 10b/16b that chain "write then read via the action"): file input (`metadata.json`), inline JSON string, subfolder file path (`test/theme.json`), sorted output with options, multiline output (array iteration), null input with `--compact-output`, invalid filter syntax (**expected to fail**), type error filter (**expected to fail**), write to file, read back written file, overwrite file, in-place update (on a copy `test/theme.inplace.json`, keeping the `test/theme.json` fixture pristine), output to missing directory (**expected to fail**), multi-file query, multi-file with blank line/indent/CRLF, multi-file compact, multi-file with output, read back merged file, missing input file (**expected to fail**), `args` with space-containing value, `args` with typed values, `args` with object/array values, `args` invalid JSON (**expected to fail**), `args` non-object JSON (**expected to fail**), `args` invalid variable name (**expected to fail**)
+- 25 feature steps (+ read-back steps 10b/16b that chain "write then read via the action"): file input (`metadata.json`), inline JSON string, subfolder file path (`test/theme.json`), sorted output with options, multiline output (array iteration), null input with `--compact-output`, invalid filter syntax (**expected to fail**), type error filter (**expected to fail**), write to file, read back written file, overwrite file, in-place update (on a copy `test/theme.inplace.json`, keeping the `test/theme.json` fixture pristine), output to missing directory (**expected to fail**), multi-file query, multi-file with blank line/indent/CRLF, multi-file compact, multi-file with output, read back merged file, missing input file (**expected to fail**), `args` with space-containing value, `args` with typed values, `args` with object/array values, `args` invalid JSON (**expected to fail**), `args` non-object JSON (**expected to fail**), `args` invalid variable name (**expected to fail**), empty result (`result-empty=true`), raw empty string (`result-empty=false`)
 - Steps 7/8/12/17/21/22/23 use `continue-on-error: true` and are followed by assertion steps that verify `outcome == failure`. As a designed side effect, **every run produces 14 expected `::error::` annotations** (7 per OS) in the Checks/Annotations panel — these are from the error-path tests, not real failures
 - Assertions that read outputs via `${{ }}` must strip `\r` before comparing (`tr -d '\r'`): Windows runners join multiline output values with CRLF. File-based assertions (cat/grep) are immune and preferred when a file is available
 - When touching the action, verify the error paths still fail correctly; the assert/verify steps will catch silent regressions
@@ -47,7 +47,7 @@ This is a **GitHub Composite Action** (`runs.using: composite`), not a JavaScrip
 ### `action.yml` (interface definition)
 
 1. Defines 6 inputs: `data` (required), `filter` (required), `raw` (default: `"true"`), `options` (optional), `output` (optional file path), `args` (optional JSON object → jq variables via `--argjson`)
-2. Defines 2 outputs: `result` (jq output, as-is single or multiline), `multiline` (boolean flag)
+2. Defines 3 outputs: `result` (jq output, as-is single or multiline), `multiline` (boolean content line-count descriptor), `result-empty` (boolean, `true` when jq produced no output at all)
 3. Single `runjq` step; inputs are passed via `env` (`INPUT_DATA`, `INPUT_FILTER`, `INPUT_RAW`, `INPUT_OPTIONS`, `INPUT_OUTPUT`, `INPUT_ARGS`) rather than direct interpolation — this avoids shell injection/quoting issues
 4. The step body is a single line: `run: bash "${{ github.action_path }}/scripts/runjq.sh"`
 
@@ -93,17 +93,21 @@ Test changes on all three OSes; the error-path assert steps are the safety net f
 
 ### Multiline Output Handling
 
-GitHub Actions cannot directly output multiline strings. When the jq result contains a newline, the action uses a heredoc-style delimiter strategy (implementation in `scripts/runjq.sh`):
+GitHub Actions cannot directly output multiline strings. The output is **always** written in heredoc format regardless of content — runners do not append a trailing newline to heredoc bodies, so single- and multiline values are byte-identical to the former dual-mode behavior (implementation in `scripts/runjq.sh`):
 
 ```bash
 DELIMITER="JQMULTILINE$$_${RANDOM}_$(date +%s)"
 printf 'result<<%s\n' "$DELIMITER" >> "$GITHUB_OUTPUT"
 printf '%s\n' "$RESULT" >> "$GITHUB_OUTPUT"
 printf '%s\n' "$DELIMITER" >> "$GITHUB_OUTPUT"
-printf 'multiline=true\n' >> "$GITHUB_OUTPUT"
+IS_MULTILINE=false
+if [[ "$RESULT" = *$'\n'* ]]; then
+  IS_MULTILINE=true
+fi
+printf 'multiline=%s\n' "$IS_MULTILINE" >> "$GITHUB_OUTPUT"
 ```
 
-Single-line results use plain `result=$RESULT` output with `multiline=false`.
+`multiline` is a pure content line-count descriptor (`true` ⟺ value contains a newline), not a format-selection hint — the unified contract for consumers is "always read via heredoc, never interpolate directly". `result-empty` (`true` ⟺ jq stdout was zero bytes) is written alongside and is mutually exclusive with `multiline=true`.
 
 **Windows caveat**: on Windows runners (a) the preinstalled `jq.exe` writes CRLF line endings (C-runtime text mode), so `scripts/runjq.sh` normalizes jq stdout at capture time with `sed 's/\r$//'` — this strips only line-end CR and preserves data-carriage returns inside raw strings; and (b) the runner joins multiline output values with CRLF (`\r\n`, platform newline) — consumers comparing values must normalize line endings (e.g. `tr -d '\r'`) before exact matching. Single-line values are unaffected by (b).
 

@@ -11,11 +11,11 @@ Answers three architectural questions: why a composite action, why rely on the r
 
 ## 2. Decision 1: composite instead of JS / Docker
 
-| Option | Pros | Cons | Verdict |
-|--------|------|------|---------|
-| **Composite + bash** (adopted) | No build step, no runtime, fast startup (sub-second), the repo is the release artifact | Logic constrained by bash capabilities and YAML string embedding | ✅ Adopted |
-| JavaScript (node24) | Mature ecosystem (@actions/core), testable | Requires dist build and a Node toolchain; conflicts with the "zero-dependency thin wrapper" positioning | ❌ Overkill for this action's size |
-| Docker | Fully controlled environment (jq version could be pinned) | Image pull startup overhead, poor Windows runner support | ❌ Cost out of proportion |
+| Option                         | Pros                                                                                   | Cons                                                                                                    | Verdict                            |
+| ------------------------------ | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| **Composite + bash** (adopted) | No build step, no runtime, fast startup (sub-second), the repo is the release artifact | Logic constrained by bash capabilities and YAML string embedding                                        | ✅ Adopted                         |
+| JavaScript (node24)            | Mature ecosystem (@actions/core), testable                                             | Requires dist build and a Node toolchain; conflicts with the "zero-dependency thin wrapper" positioning | ❌ Overkill for this action's size |
+| Docker                         | Fully controlled environment (jq version could be pinned)                              | Image pull startup overhead, poor Windows runner support                                                | ❌ Cost out of proportion          |
 
 Decisive argument: this action is a "thin wrapper" — all logic is constructing one jq command and forwarding its output; bash is sufficient, and jq happens to be preinstalled on all three runner platforms.
 

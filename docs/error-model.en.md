@@ -43,9 +43,9 @@ The mechanisms resolving blind spot 1 (implementation in `scripts/runjq.sh`):
 
 ## 6. Failure taxonomy and ownership
 
-| Failure | Layer | Original handling | Current handling |
-|---------|-------|-------------------|------------------|
-| data invalid (neither JSON nor file) | Input validation | `::error::` fixed message | Same (stderr summary only covers jq execution failures) |
-| jq compile/type error | Execution | `::error::` fixed message + stderr in log | Annotation carries stderr summary + full replay |
-| Output write failure | Output | (not handled explicitly; relied on `set -e`) | `output` input: explicit `::error::` for `mktemp`/`printf`/`mv` |
-| Success but jq warned | — | Not distinguished | `::warning::` annotation |
+| Failure                              | Layer            | Original handling                            | Current handling                                                |
+| ------------------------------------ | ---------------- | -------------------------------------------- | --------------------------------------------------------------- |
+| data invalid (neither JSON nor file) | Input validation | `::error::` fixed message                    | Same (stderr summary only covers jq execution failures)         |
+| jq compile/type error                | Execution        | `::error::` fixed message + stderr in log    | Annotation carries stderr summary + full replay                 |
+| Output write failure                 | Output           | (not handled explicitly; relied on `set -e`) | `output` input: explicit `::error::` for `mktemp`/`printf`/`mv` |
+| Success but jq warned                | —                | Not distinguished                            | `::warning::` annotation                                        |

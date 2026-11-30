@@ -24,11 +24,20 @@ cleanup() {
   if [ -n "${TMP_TARGET:-}" ]; then
     rm -f "$TMP_TARGET"
   fi
+  if [ -n "${STDOUT_FILE:-}" ]; then
+    rm -f "$STDOUT_FILE"
+  fi
 }
 trap cleanup EXIT
 
 # 临时文件捕获 jq stderr；mktemp 失败时退化为 /dev/null（仅丢失摘要，不影响主流程）
 STDERR_FILE=$(mktemp) || STDERR_FILE=/dev/null
+
+# jq stdout 捕获文件（04b：result-empty 判定 + RESULT 来源）；stdout 捕获为必需路径，mktemp 失败直接报错
+STDOUT_FILE=$(mktemp) || {
+  echo "::error::Failed to create temp file for capturing jq stdout."
+  exit 1
+}
 
 # 生成 stderr 摘要（stderr 为空或捕获失败时返回空串）
 stderr_summary() {
@@ -92,7 +101,7 @@ done <<< "$INPUT_DATA"
 if printf '%s\n' "$INPUT_DATA" | jq . > /dev/null 2>&1; then
   # 是合法的 JSON 字符串
   # Windows 的 jq.exe 以文本模式输出 CRLF，捕获时统一归一化为 LF（仅剥行尾 \r，保留数据中的裸 \r）
-  RESULT=$(printf '%s\n' "$INPUT_DATA" | jq "${JQ_ARGS[@]}" "$INPUT_FILTER" 2>"$STDERR_FILE" | sed 's/\r$//') || {
+  printf '%s\n' "$INPUT_DATA" | jq "${JQ_ARGS[@]}" "$INPUT_FILTER" 2>"$STDERR_FILE" | sed 's/\r$//' > "$STDOUT_FILE" || {
     replay_stderr
     STDERR_SUMMARY=$(stderr_summary)
     if [ -n "$STDERR_SUMMARY" ]; then
@@ -111,7 +120,7 @@ elif [ "${#DATA_CANDIDATES[@]}" -gt 0 ]; then
       exit 1
     }
   done
-  RESULT=$(jq "${JQ_ARGS[@]}" "$INPUT_FILTER" "${DATA_CANDIDATES[@]}" 2>"$STDERR_FILE" | sed 's/\r$//') || {
+  jq "${JQ_ARGS[@]}" "$INPUT_FILTER" "${DATA_CANDIDATES[@]}" 2>"$STDERR_FILE" | sed 's/\r$//' > "$STDOUT_FILE" || {
     replay_stderr
     STDERR_SUMMARY=$(stderr_summary)
     if [ -n "$STDERR_SUMMARY" ]; then
@@ -125,6 +134,9 @@ else
   echo "::error::Input is neither a valid JSON string nor an existing file."
   exit 1
 fi
+
+# RESULT 取自落盘的 stdout（cat 与命令替换同样剥离尾随换行，语义一致）
+RESULT=$(cat "$STDOUT_FILE")
 
 # 成功但 jq 向 stderr 写入了内容（如弃用警告）：发 warning annotation
 STDERR_SUMMARY=$(stderr_summary)
@@ -150,16 +162,21 @@ if [ -n "$INPUT_OUTPUT" ]; then
   fi
 fi
 
-# 检查 RESULT 是否包含换行符
+# 输出统一采用 heredoc 格式（05）：runner 对 heredoc 体不附加尾随换行，
+# 单行/多行值经此路径输出的 result 值完全一致；multiline 为内容行数描述符
+DELIMITER="JQMULTILINE$$_${RANDOM}_$(date +%s)"
+printf 'result<<%s\n' "$DELIMITER" >> "$GITHUB_OUTPUT"
+printf '%s\n' "$RESULT" >> "$GITHUB_OUTPUT"
+printf '%s\n' "$DELIMITER" >> "$GITHUB_OUTPUT"
+IS_MULTILINE=false
 if [[ "$RESULT" = *$'\n'* ]]; then
-  # 包含换行符，使用多行输出
-  DELIMITER="JQMULTILINE$$_${RANDOM}_$(date +%s)"
-  printf 'result<<%s\n' "$DELIMITER" >> "$GITHUB_OUTPUT"
-  printf '%s\n' "$RESULT" >> "$GITHUB_OUTPUT"
-  printf '%s\n' "$DELIMITER" >> "$GITHUB_OUTPUT"
-  printf 'multiline=true\n' >> "$GITHUB_OUTPUT"
+  IS_MULTILINE=true
+fi
+printf 'multiline=%s\n' "$IS_MULTILINE" >> "$GITHUB_OUTPUT"
+
+# result-empty（04b）：stdout 零字节 = 无任何输出；与 multiline=true 天然互斥
+if [ -s "$STDOUT_FILE" ]; then
+  printf 'result-empty=false\n' >> "$GITHUB_OUTPUT"
 else
-  # 不包含换行符，使用普通输出
-  printf 'result=%s\n' "$RESULT" >> "$GITHUB_OUTPUT"
-  printf 'multiline=false\n' >> "$GITHUB_OUTPUT"
+  printf 'result-empty=true\n' >> "$GITHUB_OUTPUT"
 fi
