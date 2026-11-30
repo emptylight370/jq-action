@@ -17,7 +17,7 @@ Install mise (https://mise.jdx.dev/getting-started.html) and run `mise install` 
 | Command                       | Description                                                                                                                                               |
 | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `mise run changelog`          | Generates changelog from conventional commits with `git cliff`, formats with prettier, then stages `changelog.md` via `git add`                           |
-| `mise run tag`                | Creates a signed version tag (`v1.2.1` style), deletes and re-creates a moving major tag (`v1`), pushes both to remote (defined in `.mise/tasks/tag.ps1`) |
+| `mise run tag`                | Creates a signed version tag (`v2.0.0` style), deletes and re-creates a moving major tag (`v2`), pushes both to remote (defined in `.mise/tasks/tag.ps1`) |
 | `lefthook install`            | Install git hooks defined in `lefthook.yml`                                                                                                               |
 | `action-validator action.yml` | Validate composite action metadata (via mise shim, installed as `npm:@action-validator/cli`)                                                              |
 
@@ -35,7 +35,7 @@ Note: mise tasks are **PowerShell scripts** (`.mise/tasks/*.ps1`, `#!/usr/bin/en
 
 ### Release Process
 
-1. Update `version` in `metadata.json` (currently `1.3.0`)
+1. Update `version` in `metadata.json` (currently `2.0.0`)
 2. Commit with conventional commit message (e.g., `feat: description`) — the pre-commit hook only regenerates `changelog.md` when `metadata.json`'s `version` changes
 3. Run `mise run tag` to create and push version tag
 4. GitHub Actions automatically triggers release workflow on tag push

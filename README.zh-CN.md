@@ -49,7 +49,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Run jq
-        uses: emptylight370/jq-action@v1
+        uses: emptylight370/jq-action@v2
         id: version
         with:
           data: "package.json"
@@ -65,7 +65,7 @@ jobs:
 
 ```yaml
 - name: Merge config files
-  uses: emptylight370/jq-action@v1
+  uses: emptylight370/jq-action@v2
   id: merged
   with:
     data: |
@@ -79,7 +79,7 @@ jobs:
 
 ```yaml
 - name: Bump version in-place
-  uses: emptylight370/jq-action@v1
+  uses: emptylight370/jq-action@v2
   with:
     data: package.json
     filter: '.version = "2.0.0"'

@@ -1,4 +1,36 @@
-## [1.3.0](https://github.com/emptylight370/jq-action/compare/v1.2.1...1.3.0) (2026-09-07)
+## [2.0.0](https://github.com/emptylight370/jq-action/compare/v1.3.0...2.0.0) (2026-11-30)
+
+### ✨ Features | 功能
+
+- 转发jq错误到GitHub输出 ([7954ca7](https://github.com/emptylight370/jq-action/commit/7954ca7f5c5d6d5beb5258244cd99c99bd126e2d))
+- 支持jq输出到文件 ([bcbc83f](https://github.com/emptylight370/jq-action/commit/bcbc83fefa1f84c4c5931a4f3b7422d8845845cc))
+- 支持多文件输入 ([e401f13](https://github.com/emptylight370/jq-action/commit/e401f13f9e9b49c7f50bbef2cef661944f399e71))
+- 支持arg输入（JSON） ([3f619d7](https://github.com/emptylight370/jq-action/commit/3f619d747d96cadea2567bf3bed15322e709f46a))
+
+### 🐛 Bug Fixes | 问题修复
+
+- 行尾统一转LF输出 ([2ea1b64](https://github.com/emptylight370/jq-action/commit/2ea1b641b86959190fac483cb530d229b807f0d2))
+
+### 📄 Documentation | 文档
+
+- add comprehensive design documentation with baseline architecture ([38fc18d](https://github.com/emptylight370/jq-action/commit/38fc18dd6e5bbc3ddb7706546daaabc92e43cfc6))
+- rename Chinese readme filename ([0830561](https://github.com/emptylight370/jq-action/commit/083056132605d686e934c136f47641de2d23a513))
+- update skill ([de43624](https://github.com/emptylight370/jq-action/commit/de4362494089671dbcaa6b06f7c37496b4222da4))
+
+### ⏪ Reverts | 回退
+
+- 降级bash语法兼容macOS bash3.x ([19d9c0c](https://github.com/emptylight370/jq-action/commit/19d9c0c3121980b1b2fe4510e2e76ee3c4126463))
+
+### 🔨 Refactor | 重构
+
+- extract script to sh file ([bc5328d](https://github.com/emptylight370/jq-action/commit/bc5328dbe1ff37b90bec2b526f93926e9e391162))
+- 统一使用多行格式输出 ([69b1e70](https://github.com/emptylight370/jq-action/commit/69b1e70deaf227a8a663f8f7a77a7d84a734f796))
+
+### 🛠️ Build system | 构建系统
+
+- 安装issue处理skill ([55c8175](https://github.com/emptylight370/jq-action/commit/55c8175833a337dde8d965c1a65c4b57e8e22e00))
+
+## [1.3.0](https://github.com/emptylight370/jq-action/compare/v1.2.1...v1.3.0) (2026-09-07)
 
 ### 🐛 Bug Fixes | 问题修复
 
