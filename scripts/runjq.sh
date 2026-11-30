@@ -62,6 +62,23 @@ if [ -n "$INPUT_OPTIONS" ]; then
   JQ_ARGS+=("${OPTION_ARGS[@]}")
 fi
 
+# 解析 args 输入：JSON object → --argjson 键值对（04a）
+# 统一映射为 --argjson：对字符串值与 --arg 等价，且保留数字/布尔/对象/数组的 JSON 类型
+if [ -n "$INPUT_ARGS" ]; then
+  # 校验：必须是合法 JSON object，且键为合法 jq 变量名
+  if ! printf '%s' "$INPUT_ARGS" | jq -e '
+      (type == "object") and
+      (to_entries | all(.key | test("^[a-zA-Z_][a-zA-Z0-9_]*$")))' > /dev/null 2>&1; then
+    echo "::error::'args' must be a JSON object with valid jq variable names as keys."
+    exit 1
+  fi
+  # 逐条展开为 --argjson 对：NUL 分隔避免值/键中的空格与换行破坏拆分
+  # （tojson 输出恒为单行：值中的换行/NUL 等均被转义为字面转义序列，不会引入裸 NUL）
+  while IFS= read -r -d '' name && IFS= read -r -d '' jsonval; do
+    JQ_ARGS+=(--argjson "$name" "$jsonval")
+  done < <(printf '%s' "$INPUT_ARGS" | jq -rj 'to_entries[] | (.key + "\u0000" + (.value | tojson) + "\u0000")')
+fi
+
 # 将 data 按行拆分为候选文件列表（剔除空行与首尾空白，容忍 CRLF；bash 3.2 兼容写法）
 DATA_CANDIDATES=()
 while IFS= read -r line; do

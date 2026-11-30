@@ -19,6 +19,7 @@
 | `filter`  | ✅ 是 | string  | -      | jq 过滤器表达式，参考 [jq 文档](https://jqlang.org/manual/#basic-filters)                                                       |
 | `raw`     | ❌ 否 | boolean | `true` | 原始输出模式。设置为 `true` 时输出非 JSON 字符串（使用 `-r` 标志）                                                              |
 | `options` | ❌ 否 | string  | -      | 追加到 jq 命令的额外选项。参考 [jq 选项](https://jqlang.org/manual/#invoking-jq)<br/>需注意：输入按空格分割，`"a b"->["a","b"]` |
+| `args`    | ❌ 否 | string（JSON 对象） | -      | JSON 对象，键经 `--argjson` 映射为 jq 变量，值保留 JSON 类型。键须为合法 jq 变量名。示例：`'{"name": "John Doe"}'` 提供 `$name` 为字符串 `"John Doe"` |
 | `output`  | ❌ 否 | string  | -      | 将 jq 结果写入该文件（存在则覆盖）。与 `data` 传同一路径即为原地更新。<br/>结果仍会通过 `result` 输出返回。文件内容遵循 `raw`/`options` 设置（保持合法 JSON 需设 `raw: "false"`） |
 
 > [!TIP]

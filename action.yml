@@ -27,6 +27,15 @@ inputs:
       The result is still returned via the `result` output.
     required: false
 
+  args:
+    description: >
+      JSON object whose keys become jq variables via `--argjson`
+      (e.g. '{"name": "John Doe", "count": 3}' provides $name as the
+      string "John Doe" and $count as the number 3). Values keep their
+      JSON types. Keys must be valid jq variable names. Referenced in
+      the filter as $name / $count.
+    required: false
+
 outputs:
   result:
     description: The jq result.
@@ -49,4 +58,5 @@ runs:
         INPUT_DATA: ${{ inputs.data }}
         INPUT_FILTER: ${{ inputs.filter }}
         INPUT_OUTPUT: ${{ inputs.output }}
+        INPUT_ARGS: ${{ inputs.args }}
       run: bash "${{ github.action_path }}scripts/runjq.sh"

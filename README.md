@@ -19,6 +19,7 @@ Run jq command in GitHub Actions and return process result.
 | `filter`  | ✅ Yes   | string  | -       | jq filter expression, see [jq documentation](https://jqlang.org/manual/#basic-filters)                                                                        |
 | `raw`     | ❌ No    | boolean | `true`  | Raw output mode. Set to `true` to return non-JSON string(with `-r` symbol)                                                                                    |
 | `options` | ❌ No    | string  | -       | Extra options appended to the jq command. see [jq options](https://jqlang.org/manual/#invoking-jq)<br/>Note: the input is split by spaces, `"a b"->["a","b"]` |
+| `args`    | ❌ No    | string (JSON object) | - | JSON object whose keys become jq variables via `--argjson`, values keep their JSON types. Keys must be valid jq variable names. Example: `'{"name": "John Doe"}'` provides `$name` as the string `"John Doe"` |
 | `output`  | ❌ No    | string  | -       | Write the jq result to this file (overwritten if it exists). Set it to the same path as `data` to update the file in-place.<br/>The result is still returned via the `result` output. File content follows `raw`/`options` (set `raw: "false"` to keep valid JSON) |
 
 > [!TIP]

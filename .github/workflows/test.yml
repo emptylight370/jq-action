@@ -73,6 +73,21 @@ jobs:
           filter: "{a:1}"
           options: --compact-output
 
+      - name: Show output
+        shell: bash
+        run: |
+          echo Step 1: ${{ steps.step1.outputs.result }}
+          echo Step 2: ${{ steps.step2.outputs.result }}
+          echo Step 3: ${{ steps.step3.outputs.result }}
+          echo Step 4: ${{ steps.step4.outputs.result }}
+          echo Step 5 is multiline: ${{ steps.step5.outputs.multiline }}
+          # Windows 输出往返为 CRLF，展示前归一化
+          step5_results=$(printf '%s' "${{ steps.step5.outputs.result }}" | tr -d '\r')
+          for result in $step5_results; do
+            echo "Step 5: $result"
+          done
+          echo Step 6: ${{ steps.step6.outputs.result }}
+
       - name: "Step 7: Invalid filter syntax (expected to fail)"
         id: step7
         continue-on-error: true
@@ -88,20 +103,6 @@ jobs:
         with:
           data: metadata.json
           filter: ".version[]"
-
-      - name: Assert expected-failure steps
-        shell: bash
-        run: |
-          echo "Step 7 outcome: ${{ steps.step7.outcome }}"
-          echo "Step 8 outcome: ${{ steps.step8.outcome }}"
-          if [ "${{ steps.step7.outcome }}" != "failure" ]; then
-            echo "::error::Step 7 should have failed"
-            exit 1
-          fi
-          if [ "${{ steps.step8.outcome }}" != "failure" ]; then
-            echo "::error::Step 8 should have failed"
-            exit 1
-          fi
 
       - name: "Step 9: Write result to file"
         id: step9
@@ -121,14 +122,25 @@ jobs:
           options: "-c"
           output: out.json
 
+      - name: "Step 10b: Read back written file via action"
+        id: step10b
+        uses: ./
+        with:
+          data: out.json
+          filter: .b
+
+      - name: Prepare in-place copy (keep test/theme.json pristine)
+        shell: bash
+        run: cp test/theme.json test/theme.inplace.json
+
       - name: "Step 11: In-place update (output same as data)"
         id: step11
         uses: ./
         with:
-          data: test/theme.json
+          data: test/theme.inplace.json
           filter: '.version = "9.9.9"'
           raw: "false"
-          output: test/theme.json
+          output: test/theme.inplace.json
 
       - name: "Step 12: Output to missing directory (expected to fail)"
         id: step12
@@ -141,6 +153,8 @@ jobs:
 
       - name: Verify file outputs
         shell: bash
+        env:
+          R10B: ${{ steps.step10b.outputs.result }}
         run: |
           echo "Step 9 result: ${{ steps.step9.outputs.result }}"
           # 注意：out.json 已被 Step 10 覆盖，只能断言最终内容（同时覆盖写入与覆盖两条路径）
@@ -148,16 +162,20 @@ jobs:
             echo "::error::out.json should have been overwritten by step 10"
             exit 1
           fi
-          if ! grep -qF '"9.9.9"' test/theme.json; then
-            echo "::error::theme.json should be updated in-place by step 11"
+          if ! grep -qF '"9.9.9"' test/theme.inplace.json; then
+            echo "::error::theme.inplace.json should be updated in-place by step 11"
+            exit 1
+          fi
+          if ! grep -qF '"2.7.5"' test/theme.json; then
+            echo "::error::test/theme.json must stay pristine"
+            exit 1
+          fi
+          if [ "$(printf '%s' "$R10B" | tr -d '\r')" != "2" ]; then
+            echo "::error::Step 10b read-back of out.json mismatch"
             exit 1
           fi
           if [ "${{ steps.step11.outputs.multiline }}" != "true" ]; then
             echo "::error::step 11 result should be multiline (the updated object)"
-            exit 1
-          fi
-          if [ "${{ steps.step12.outcome }}" != "failure" ]; then
-            echo "::error::Step 12 should have failed"
             exit 1
           fi
 
@@ -198,6 +216,13 @@ jobs:
           options: "-c"
           output: merged.json
 
+      - name: "Step 16b: Read back merged file via action"
+        id: step16b
+        uses: ./
+        with:
+          data: merged.json
+          filter: .version
+
       - name: "Step 17: Missing input file (expected to fail)"
         id: step17
         continue-on-error: true
@@ -208,6 +233,104 @@ jobs:
             no_such_file.json
           filter: .version
 
+      - name: "Step 18: Args with space-containing value"
+        id: step18
+        uses: ./
+        with:
+          data: "null"
+          filter: "$name"
+          args: '{"name": "John Doe", "count": 3}'
+
+      - name: "Step 19: Args with typed values (coexists with options)"
+        id: step19
+        uses: ./
+        with:
+          data: "null"
+          filter: "$n + 1"
+          options: "-c"
+          args: '{"n": 3}'
+
+      - name: "Step 20: Args with object/array values"
+        id: step20
+        uses: ./
+        with:
+          data: "null"
+          filter: "$items | length"
+          args: '{"items": [1, 2, 3]}'
+
+      - name: "Step 21: Args invalid JSON (expected to fail)"
+        id: step21
+        continue-on-error: true
+        uses: ./
+        with:
+          data: "null"
+          filter: .
+          args: "not json"
+
+      - name: "Step 22: Args non-object JSON (expected to fail)"
+        id: step22
+        continue-on-error: true
+        uses: ./
+        with:
+          data: "null"
+          filter: .
+          args: "[1, 2]"
+
+      - name: "Step 23: Args invalid variable name (expected to fail)"
+        id: step23
+        continue-on-error: true
+        uses: ./
+        with:
+          data: "null"
+          filter: .
+          args: '{"a b": 1}'
+
+      - name: Verify args outputs
+        shell: bash
+        env:
+          R18: ${{ steps.step18.outputs.result }}
+          R19: ${{ steps.step19.outputs.result }}
+          R20: ${{ steps.step20.outputs.result }}
+        run: |
+          if [ "$R18" != "John Doe" ]; then
+            echo "::error::Step 18 should yield space-containing value 'John Doe', got [$R18]"
+            exit 1
+          fi
+          if [ "$R19" != "4" ]; then
+            echo "::error::Step 19 should yield 4 (number type preserved), got [$R19]"
+            exit 1
+          fi
+          if [ "$R20" != "3" ]; then
+            echo "::error::Step 20 should yield 3 (array length), got [$R20]"
+            exit 1
+          fi
+          echo "All args assertions passed."
+
+      - name: Assert all expected-failure steps
+        shell: bash
+        env:
+          S7: ${{ steps.step7.outcome }}
+          S8: ${{ steps.step8.outcome }}
+          S12: ${{ steps.step12.outcome }}
+          S17: ${{ steps.step17.outcome }}
+          S21: ${{ steps.step21.outcome }}
+          S22: ${{ steps.step22.outcome }}
+          S23: ${{ steps.step23.outcome }}
+        run: |
+          fail=0
+          # 所有 continue-on-error 的预期失败步骤在此集中断言（新增预期失败用例时同步此清单）
+          for id in 7 8 12 17 21 22 23; do
+            outcome=$(printenv "S$id")
+            if [ "$outcome" != "failure" ]; then
+              echo "::error::Expected-failure step $id did not fail (outcome=$outcome)"
+              fail=1
+            fi
+          done
+          if [ "$fail" != "0" ]; then
+            exit 1
+          fi
+          echo "All expected-failure steps failed as designed."
+
       - name: Verify multi-file outputs
         shell: bash
         env:
@@ -215,10 +338,12 @@ jobs:
           R14: ${{ steps.step14.outputs.result }}
           R15: ${{ steps.step15.outputs.result }}
           R16: ${{ steps.step16.outputs.result }}
+          R16B: ${{ steps.step16b.outputs.result }}
         run: |
-          # 注意：theme.json 的 version 已被 Step 11 原地更新为 9.9.9
-          expected=$(printf '1.3.0\n9.9.9')
-          if [ "$R13" != "$expected" ]; then
+          # theme.json 保持原始 2.7.5（原地更新测试使用独立副本 test/theme.inplace.json）
+          # Windows runner 的多行 outputs 以 CRLF 拼接（平台行为），断言前统一剥离 \r
+          expected=$(printf '1.3.0\n2.7.5')
+          if [ "$(printf '%s' "$R13" | tr -d '\r')" != "$expected" ]; then
             echo "::error::Step 13 result mismatch"
             exit 1
           fi
@@ -226,7 +351,7 @@ jobs:
             echo "::error::Step 13 result should be multiline"
             exit 1
           fi
-          if [ "$R14" != "$expected" ]; then
+          if [ "$(printf '%s' "$R14" | tr -d '\r')" != "$expected" ]; then
             echo "::error::Step 14 (blank line / indent / CRLF) result mismatch"
             exit 1
           fi
@@ -240,20 +365,20 @@ jobs:
             echo "::error::merged.json should contain 2 lines, got $lm"
             exit 1
           fi
-          if ! grep -qF '"1.3.0"' merged.json || ! grep -qF '"9.9.9"' merged.json; then
+          if ! grep -qF '"1.3.0"' merged.json || ! grep -qF '"2.7.5"' merged.json; then
             echo "::error::merged.json should contain both versions"
             exit 1
           fi
-          if [ "$R16" != "$(cat merged.json)" ]; then
+          if [ "$(printf '%s' "$R16B" | tr -d '\r')" != "$expected" ]; then
+            echo "::error::Step 16b read-back of merged.json mismatch"
+            exit 1
+          fi
+          if [ "$(printf '%s' "$R16" | tr -d '\r')" != "$(cat merged.json)" ]; then
             echo "::error::Step 16 result should match merged.json content"
             exit 1
           fi
-          if ! grep -qF '"1.3.0"' metadata.json || ! grep -qF '"9.9.9"' test/theme.json; then
+          if ! grep -qF '"1.3.0"' metadata.json || ! grep -qF '"2.7.5"' test/theme.json; then
             echo "::error::input files must not be modified by Step 16"
-            exit 1
-          fi
-          if [ "${{ steps.step17.outcome }}" != "failure" ]; then
-            echo "::error::Step 17 should have failed"
             exit 1
           fi
           echo "All multi-file assertions passed."
@@ -266,7 +391,8 @@ jobs:
           echo Step 3: ${{ steps.step3.outputs.result }}
           echo Step 4: ${{ steps.step4.outputs.result }}
           echo Step 5 is multiline: ${{ steps.step5.outputs.multiline }}
-          step5_results="${{ steps.step5.outputs.result }}"
+          # Windows 输出往返为 CRLF，展示前归一化
+          step5_results=$(printf '%s' "${{ steps.step5.outputs.result }}" | tr -d '\r')
           for result in $step5_results; do
             echo "Step 5: $result"
           done
