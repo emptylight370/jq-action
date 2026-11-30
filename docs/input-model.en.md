@@ -40,9 +40,9 @@ If a file whose name happens to be valid JSON exists (e.g. `null`, `123`), it is
 
 The string branch parses data twice (once for validation, once for execution). Merging into one run was considered but cannot attribute failures to "invalid JSON" vs "filter error"; error attribution is worth more than microseconds on MB-sized input. **Kept.**
 
-### 3.4 No multi-file support
+### 3.4 Multi-file support
 
-jq natively supports multiple input files (`jq filter a.json b.json`); not covered yet — a known capability gap. If extended in the future (e.g. newline-separated file lists), the principles are: string priority unchanged, and single-file invocations remain command-identical.
+jq natively supports multiple input files (`jq filter a.json b.json`). `data` now accepts a newline-separated list of file paths (one per line, blank lines/indentation/CRLF tolerated), following the same principle as 3.1: string priority unchanged, and single-file invocations remain command-identical (implementation in `scripts/runjq.sh`).
 
 ## 4. Boundary with parameter passing
 

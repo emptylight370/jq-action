@@ -62,6 +62,15 @@ if [ -n "$INPUT_OPTIONS" ]; then
   JQ_ARGS+=("${OPTION_ARGS[@]}")
 fi
 
+# 将 data 按行拆分为候选文件列表（剔除空行与首尾空白，容忍 CRLF；bash 3.2 兼容写法）
+DATA_CANDIDATES=()
+while IFS= read -r line; do
+  line="${line%$'\r'}"                      # 去除 CRLF 尾随 \r
+  line="${line#"${line%%[![:space:]]*}"}"   # ltrim
+  line="${line%"${line##*[![:space:]]}"}"   # rtrim
+  [ -n "$line" ] && DATA_CANDIDATES+=("$line")
+done <<< "$INPUT_DATA"
+
 # 检查是否为合法 JSON 字符串
 if printf '%s\n' "$INPUT_DATA" | jq . > /dev/null 2>&1; then
   # 是合法的 JSON 字符串
@@ -75,16 +84,22 @@ if printf '%s\n' "$INPUT_DATA" | jq . > /dev/null 2>&1; then
     fi
     exit 1
   }
-# 检查是否为存在的文件
-elif [ -f "$INPUT_DATA" ]; then
-  # 是存在的文件
-  RESULT=$(jq "${JQ_ARGS[@]}" "$INPUT_FILTER" "$INPUT_DATA" 2>"$STDERR_FILE") || {
+# 检查是否为存在的文件（单文件为列表长度 1 的特例，命令与原单文件完全等价）
+elif [ "${#DATA_CANDIDATES[@]}" -gt 0 ]; then
+  # 预检：逐个校验文件存在性，错误信息指明缺失的具体文件
+  for f in "${DATA_CANDIDATES[@]}"; do
+    [ -f "$f" ] || {
+      echo "::error::Input file not found: '$f'"
+      exit 1
+    }
+  done
+  RESULT=$(jq "${JQ_ARGS[@]}" "$INPUT_FILTER" "${DATA_CANDIDATES[@]}" 2>"$STDERR_FILE") || {
     replay_stderr
     STDERR_SUMMARY=$(stderr_summary)
     if [ -n "$STDERR_SUMMARY" ]; then
-      echo "::error::jq command failed on file '$INPUT_DATA': $STDERR_SUMMARY"
+      echo "::error::jq command failed on files [${DATA_CANDIDATES[*]}]: $STDERR_SUMMARY"
     else
-      echo "::error::jq command failed on file '$INPUT_DATA' (no stderr captured)"
+      echo "::error::jq command failed on files [${DATA_CANDIDATES[*]}] (no stderr captured)"
     fi
     exit 1
   }

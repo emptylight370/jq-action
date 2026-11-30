@@ -49,5 +49,5 @@ Three decision points:
 ## 6. Known gaps and evolution directions
 
 - **Space-containing argument values**: inputs like `--arg name "John Doe"` are destroyed by whitespace splitting; a possible evolution is structured input (a JSON object whose keys map to jq variables via `--argjson`), eliminating whitespace splitting at the model level;
-- **Multiple file paths**: equally constrained by whitespace splitting; requires its own input model (e.g. a newline-separated list);
+- **Multiple file paths**: now supported via the newline-separated file list in `data` (see `input-model.en.md` section 3.4);
 - raw normalization is hard-constrained to bash 3.2-compatible implementations (the `tr` pipeline).

@@ -15,7 +15,7 @@
 
 | 参数名    | 必需  | 类型    | 默认值 | 描述                                                                                                                            |
 | --------- | ----- | ------- | ------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| `data`    | ✅ 是 | string  | -      | 优先作为 JSON 字符串处理，后作为文件路径处理                                                                                    |
+| `data`    | ✅ 是 | string  | -      | 优先作为 JSON 字符串处理；非 JSON 时作为文件路径处理，支持多文件（每行一个，容忍空行/缩进/CRLF）                                 |
 | `filter`  | ✅ 是 | string  | -      | jq 过滤器表达式，参考 [jq 文档](https://jqlang.org/manual/#basic-filters)                                                       |
 | `raw`     | ❌ 否 | boolean | `true` | 原始输出模式。设置为 `true` 时输出非 JSON 字符串（使用 `-r` 标志）                                                              |
 | `options` | ❌ 否 | string  | -      | 追加到 jq 命令的额外选项。参考 [jq 选项](https://jqlang.org/manual/#invoking-jq)<br/>需注意：输入按空格分割，`"a b"->["a","b"]` |
@@ -55,6 +55,22 @@ jobs:
 
       - name: Output
         run: echo "Version is ${{ steps.version.outputs.result }}"
+```
+
+### 多文件输入
+
+`data` 支持多个文件路径，每行一个：
+
+```yaml
+      - name: Merge config files
+        uses: emptylight370/jq-action@v1
+        id: merged
+        with:
+          data: |
+            config/base.json
+            config/override.json
+          filter: .
+          options: "-c"
 ```
 
 ### 写入文件 / 原地更新

@@ -15,7 +15,7 @@ Run jq command in GitHub Actions and return process result.
 
 | Name      | Required | Type    | Default | Description                                                                                                                                                   |
 | --------- | -------- | ------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `data`    | ✅ Yes   | string  | -       | Processed as a JSON string first, then as a file path if not valid JSON                                                                                       |
+| `data`    | ✅ Yes   | string  | -       | Processed as a JSON string first, then as one or more file paths (one per line, blank lines/indentation/CRLF tolerated) if not valid JSON                      |
 | `filter`  | ✅ Yes   | string  | -       | jq filter expression, see [jq documentation](https://jqlang.org/manual/#basic-filters)                                                                        |
 | `raw`     | ❌ No    | boolean | `true`  | Raw output mode. Set to `true` to return non-JSON string(with `-r` symbol)                                                                                    |
 | `options` | ❌ No    | string  | -       | Extra options appended to the jq command. see [jq options](https://jqlang.org/manual/#invoking-jq)<br/>Note: the input is split by spaces, `"a b"->["a","b"]` |
@@ -55,6 +55,22 @@ jobs:
 
       - name: Output
         run: echo "Version is ${{ steps.version.outputs.result }}"
+```
+
+### Multi-file input
+
+`data` accepts multiple file paths, one per line:
+
+```yaml
+      - name: Merge config files
+        uses: emptylight370/jq-action@v1
+        id: merged
+        with:
+          data: |
+            config/base.json
+            config/override.json
+          filter: .
+          options: "-c"
 ```
 
 ### Write to file / in-place update
