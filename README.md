@@ -19,6 +19,7 @@ Run jq command in GitHub Actions and return process result.
 | `filter`  | ✅ Yes   | string  | -       | jq filter expression, see [jq documentation](https://jqlang.org/manual/#basic-filters)                                                                        |
 | `raw`     | ❌ No    | boolean | `true`  | Raw output mode. Set to `true` to return non-JSON string(with `-r` symbol)                                                                                    |
 | `options` | ❌ No    | string  | -       | Extra options appended to the jq command. see [jq options](https://jqlang.org/manual/#invoking-jq)<br/>Note: the input is split by spaces, `"a b"->["a","b"]` |
+| `output`  | ❌ No    | string  | -       | Write the jq result to this file (overwritten if it exists). Set it to the same path as `data` to update the file in-place.<br/>The result is still returned via the `result` output. File content follows `raw`/`options` (set `raw: "false"` to keep valid JSON) |
 
 > [!TIP]
 > When you need to pass `--null-input` option, please set `data` parameter to `'null'/"null"`. Then you don't need to pass `--null-input` option.
@@ -54,6 +55,18 @@ jobs:
 
       - name: Output
         run: echo "Version is ${{ steps.version.outputs.result }}"
+```
+
+### Write to file / in-place update
+
+```yaml
+      - name: Bump version in-place
+        uses: emptylight370/jq-action@v1
+        with:
+          data: package.json
+          filter: '.version = "2.0.0"'
+          raw: "false" # keep the output valid JSON
+          output: package.json # same path as data updates the file in-place
 ```
 
 ### Complex usage

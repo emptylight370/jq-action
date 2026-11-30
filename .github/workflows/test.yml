@@ -103,6 +103,64 @@ jobs:
             exit 1
           fi
 
+      - name: "Step 9: Write result to file"
+        id: step9
+        uses: ./
+        with:
+          data: '{"a":1}'
+          filter: .
+          options: --indent 2
+          output: out.json
+
+      - name: "Step 10: Overwrite existing file"
+        id: step10
+        uses: ./
+        with:
+          data: '{"b":2}'
+          filter: .
+          options: "-c"
+          output: out.json
+
+      - name: "Step 11: In-place update (output same as data)"
+        id: step11
+        uses: ./
+        with:
+          data: test/theme.json
+          filter: '.version = "9.9.9"'
+          raw: "false"
+          output: test/theme.json
+
+      - name: "Step 12: Output to missing directory (expected to fail)"
+        id: step12
+        continue-on-error: true
+        uses: ./
+        with:
+          data: '{"c":3}'
+          filter: .
+          output: no_such_dir/out.json
+
+      - name: Verify file outputs
+        shell: bash
+        run: |
+          echo "Step 9 result: ${{ steps.step9.outputs.result }}"
+          # 注意：out.json 已被 Step 10 覆盖，只能断言最终内容（同时覆盖写入与覆盖两条路径）
+          if [ "$(cat out.json)" != '{"b":2}' ]; then
+            echo "::error::out.json should have been overwritten by step 10"
+            exit 1
+          fi
+          if ! grep -qF '"9.9.9"' test/theme.json; then
+            echo "::error::theme.json should be updated in-place by step 11"
+            exit 1
+          fi
+          if [ "${{ steps.step11.outputs.multiline }}" != "true" ]; then
+            echo "::error::step 11 result should be multiline (the updated object)"
+            exit 1
+          fi
+          if [ "${{ steps.step12.outcome }}" != "failure" ]; then
+            echo "::error::Step 12 should have failed"
+            exit 1
+          fi
+
       - name: Show output
         shell: bash
         run: |

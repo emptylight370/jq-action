@@ -20,6 +20,13 @@ inputs:
     description: The options to append to jq command. see https://jqlang.org/manual/#invoking-jq
     required: false
 
+  output:
+    description: >
+      Write the jq result to this file (overwritten if it exists).
+      Set it to the same path as `data` to update the file in-place.
+      The result is still returned via the `result` output.
+    required: false
+
 outputs:
   result:
     description: The jq result.
@@ -41,4 +48,5 @@ runs:
         INPUT_OPTIONS: ${{ inputs.options }}
         INPUT_DATA: ${{ inputs.data }}
         INPUT_FILTER: ${{ inputs.filter }}
-      run: bash "${{ github.action_path }}/scripts/runjq.sh"
+        INPUT_OUTPUT: ${{ inputs.output }}
+      run: bash "${{ github.action_path }}scripts/runjq.sh"

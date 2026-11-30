@@ -16,11 +16,19 @@ summarize_stderr() {
     | cut -c 1-200
 }
 
+# 退出时清理临时文件（stderr 捕获文件 + 输出写入的临时文件）
+cleanup() {
+  if [ -n "$STDERR_FILE" ] && [ "$STDERR_FILE" != "/dev/null" ]; then
+    rm -f "$STDERR_FILE"
+  fi
+  if [ -n "${TMP_TARGET:-}" ]; then
+    rm -f "$TMP_TARGET"
+  fi
+}
+trap cleanup EXIT
+
 # 临时文件捕获 jq stderr；mktemp 失败时退化为 /dev/null（仅丢失摘要，不影响主流程）
 STDERR_FILE=$(mktemp) || STDERR_FILE=/dev/null
-if [ "$STDERR_FILE" != "/dev/null" ]; then
-  trap 'rm -f "$STDERR_FILE"' EXIT
-fi
 
 # 生成 stderr 摘要（stderr 为空或捕获失败时返回空串）
 stderr_summary() {
@@ -39,7 +47,9 @@ replay_stderr() {
 }
 
 # 归一化 raw 输入（忽略大小写与空白）：仅 "true" 启用 -r，其余值按非 raw 处理
-RAW_NORMALIZED=$(printf '%s' "$INPUT_RAW" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')
+# 纯 bash 参数展开，避免 fork 管道
+RAW_NORMALIZED="${INPUT_RAW//[[:space:]]/}"
+RAW_NORMALIZED="${RAW_NORMALIZED,,}"
 
 # 将所有参数转换为数组
 JQ_ARGS=()
@@ -88,6 +98,24 @@ fi
 STDERR_SUMMARY=$(stderr_summary)
 if [ -n "$STDERR_SUMMARY" ]; then
   echo "::warning::jq stderr: $STDERR_SUMMARY"
+fi
+
+# 将结果写入文件（output 输入）：覆盖语义，output 与 data 同路径即为原地更新。
+# 放在 RESULT 计算成功之后，jq 失败时不会产生写副作用；原地更新时 RESULT 已读入内存，无读写冲突。
+if [ -n "$INPUT_OUTPUT" ]; then
+  # 原子写入：同目录临时文件（mktemp 保证同分区，mv 为原子 rename），失败不破坏原文件
+  TMP_TARGET=$(mktemp "$INPUT_OUTPUT.jqtmp.XXXXXX") || {
+    echo "::error::Failed to create temp file for writing to '$INPUT_OUTPUT'."
+    exit 1
+  }
+  if ! printf '%s\n' "$RESULT" > "$TMP_TARGET"; then
+    echo "::error::Failed to write jq result to '$INPUT_OUTPUT'."
+    exit 1
+  fi
+  if ! mv -f "$TMP_TARGET" "$INPUT_OUTPUT"; then
+    echo "::error::Failed to replace '$INPUT_OUTPUT' with jq result."
+    exit 1
+  fi
 fi
 
 # 检查 RESULT 是否包含换行符
