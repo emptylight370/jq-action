@@ -1,6 +1,7 @@
 [tools]
 git-cliff = "latest"
 lefthook = "latest"
+node = "26"
 "npm:@action-validator/cli" = "latest"
 prettier = "latest"
 
