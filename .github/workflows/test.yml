@@ -383,9 +383,12 @@ jobs:
           R16: ${{ steps.step16.outputs.result }}
           R16B: ${{ steps.step16b.outputs.result }}
         run: |
-          # theme.json 保持原始 2.7.5（原地更新测试使用独立副本 test/theme.inplace.json）
+          # theme.json 保持原始内容（原地更新测试使用独立副本 test/theme.inplace.json）
+          # metadata.json 的 version 随发布变化，预期值动态推导，避免版本升级破坏测试
           # Windows runner 的多行 outputs 以 CRLF 拼接（平台行为），断言前统一剥离 \r
-          expected=$(printf '1.3.0\n2.7.5')
+          v_meta=$(jq -r .version metadata.json)
+          v_theme=$(jq -r .version test/theme.json)
+          expected=$(printf '%s\n%s' "$v_meta" "$v_theme")
           if [ "$(printf '%s' "$R13" | tr -d '\r')" != "$expected" ]; then
             echo "::error::Step 13 result mismatch"
             exit 1
@@ -408,7 +411,7 @@ jobs:
             echo "::error::merged.json should contain 2 lines, got $lm"
             exit 1
           fi
-          if ! grep -qF '"1.3.0"' merged.json || ! grep -qF '"2.7.5"' merged.json; then
+          if ! grep -qF "\"$v_meta\"" merged.json || ! grep -qF "\"$v_theme\"" merged.json; then
             echo "::error::merged.json should contain both versions"
             exit 1
           fi
@@ -420,7 +423,7 @@ jobs:
             echo "::error::Step 16 result should match merged.json content"
             exit 1
           fi
-          if ! grep -qF '"1.3.0"' metadata.json || ! grep -qF '"2.7.5"' test/theme.json; then
+          if ! grep -qF "\"$v_meta\"" metadata.json || ! grep -qF "\"$v_theme\"" test/theme.json; then
             echo "::error::input files must not be modified by Step 16"
             exit 1
           fi
