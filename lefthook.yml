@@ -19,6 +19,7 @@ pre-commit:
         - "*.{yml,yaml}"
         - "*.json"
       run: prettier -w {staged_files}
+      stage_fixed: true
 # EXAMPLE USAGE:
 #
 #   Refer for explanation to following link:
