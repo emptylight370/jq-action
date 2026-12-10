@@ -1,4 +1,19 @@
-## [2.0.0](https://github.com/emptylight370/jq-action/compare/v1.3.0...2.0.0) (2026-11-30)
+## [2.0.1](https://github.com/emptylight370/jq-action/compare/v2.0.0...2.0.1) (2026-12-10)
+
+### 🐛 Bug Fixes | 问题修复
+
+- error when using sha to pin version ([1485770](https://github.com/emptylight370/jq-action/commit/1485770762d1e78a79546f6179c037ccb650868f))
+
+### 📄 Documentation | 文档
+
+- update readme ([ded369d](https://github.com/emptylight370/jq-action/commit/ded369d6f06888e89073c2c3f793fa484ef0be38))
+
+### 🛠️ Build system | 构建系统
+
+- **(fix)** stage prettier change file ([6f64265](https://github.com/emptylight370/jq-action/commit/6f642656a80035b1ee1f538f3416baf73912a793))
+- **(fix)** 静态断言版本号错误 ([7d1a7f4](https://github.com/emptylight370/jq-action/commit/7d1a7f4947d4793d5249a343694650bf3fc13208))
+
+## [2.0.0](https://github.com/emptylight370/jq-action/compare/v1.3.0...v2.0.0) (2026-11-30)
 
 ### ✨ Features | 功能
 
