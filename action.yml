@@ -63,4 +63,4 @@ runs:
         INPUT_FILTER: ${{ inputs.filter }}
         INPUT_OUTPUT: ${{ inputs.output }}
         INPUT_ARGS: ${{ inputs.args }}
-      run: bash "${{ github.action_path }}scripts/runjq.sh"
+      run: bash "${{ github.action_path }}/scripts/runjq.sh"
