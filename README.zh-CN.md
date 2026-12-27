@@ -110,4 +110,4 @@ jobs:
 
 ## jq 版本
 
-本 action 使用 GitHub Actions 运行器中**预装**的 jq 版本——不会自行安装 jq。具体版本请参考对应运行器镜像仓库（如 [actions/runner-images](https://github.com/actions/runner-images)）的 README。
+本 action 使用 GitHub Actions 运行器中**预装**的 jq 版本与 PowerShell 7（`pwsh`）——不会自行安装任何一方。具体版本请参考对应运行器镜像仓库（如 [actions/runner-images](https://github.com/actions/runner-images)）的 README。

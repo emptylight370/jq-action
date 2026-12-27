@@ -55,7 +55,9 @@ runs:
   using: composite
   steps:
     - id: runjq
-      shell: bash
+      # pwsh (PowerShell 7) is preinstalled on all three runner platforms;
+      # do NOT use `powershell` (Windows PowerShell 5.1) — different encoding & native-arg behavior
+      shell: pwsh
       env:
         INPUT_RAW: ${{ inputs.raw }}
         INPUT_OPTIONS: ${{ inputs.options }}
@@ -63,4 +65,4 @@ runs:
         INPUT_FILTER: ${{ inputs.filter }}
         INPUT_OUTPUT: ${{ inputs.output }}
         INPUT_ARGS: ${{ inputs.args }}
-      run: bash "${{ github.action_path }}/scripts/runjq.sh"
+      run: '& "${{ github.action_path }}/scripts/runjq.ps1"'

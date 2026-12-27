@@ -24,11 +24,11 @@ jq 的 stdout 如何封装为 GitHub Actions 可用的 outputs（`result`/`multi
 
 ## 4. 分隔符防碰撞设计
 
-```bash
-DELIMITER="JQMULTILINE$$_${RANDOM}_$(date +%s)"
+```powershell
+$Delimiter = "JQMULTILINE-$([guid]::NewGuid().ToString())"
 ```
 
-三重熵源：`$$`（进程 PID）、`$RANDOM`（0-32767）、`date +%s`（秒级时间戳）。GITHUB_OUTPUT 文件的 heredoc 语法要求"结果体中不出现独立成行的分隔符"——jq 输出出现该组合的概率可忽略。**注意：这是理论上的可碰撞设计，不是密码学保证**；对极端场景，下游可用 `multiline` 标志自行校验。
+分隔符按 GitHub 工作流命令文档对"任意值"的建议采用 GUID（约 122 位熵；bash 版曾为 `$$`/`$RANDOM`/`date +%s` 三重熵源，语义目标一致）。GITHUB_OUTPUT 文件的 heredoc 语法要求"结果体中不出现独立成行的分隔符"——jq 输出出现该组合的概率可忽略。**注意：这是理论上的可碰撞设计，不是密码学保证**；对极端场景，下游可用 `multiline` 标志自行校验。
 
 ## 5. multiline 标志与下游消费契约
 
@@ -47,13 +47,13 @@ DELIMITER="JQMULTILINE$$_${RANDOM}_$(date +%s)"
 
 ## 6. 文件输出设计决策（`output` 输入）
 
-文件写入作为第二种输出去向加入后的关键决策（实现见 `scripts/runjq.sh`，用法见 README）：
+文件写入作为第二种输出去向加入后的关键决策（实现见 `scripts/runjq.ps1`，用法见 README）：
 
-1. **覆盖即默认语义**：目标存在则 `mv -f` 直接替换，不做确认。"是否覆盖"由用户选择路径自行决定——与 shell 重定向的既有习惯一致；
+1. **覆盖即默认语义**：目标存在则 `Move-Item -Force`（bash 版 `mv -f`）直接替换，不做确认。"是否覆盖"由用户选择路径自行决定——与 shell 重定向的既有习惯一致；
 2. **不设 `in-place` 布尔输入**：原地更新 = 把 `output` 指向 `data` 的同一路径，一种机制覆盖两种场景，避免"output 与 in-place 组合语义"的互斥校验负担（设计评审时收敛掉的第二套机制）；
-3. **写入置于 RESULT 计算成功之后**：jq 失败时不产生任何写副作用；同时使原地更新安全——`data` 为文件时 RESULT 已完整读入内存，覆盖同一路径不存在读写竞争；
-4. **原子写入三段式**：同目录 `mktemp` 临时文件（保证同分区，`mv` 为原子 rename）→ 写入 → 替换，每段失败均发 `::error::` 并清理临时文件，目标在任何失败路径下保持原样；
-5. **格式保真**：写入内容由 `raw`/`options` 直接决定（保持合法 JSON 需 `raw: "false"`），不经 GITHUB_OUTPUT 的字符串往返；未指定 `output` 时行为与无此功能完全一致。
+3. **写入置于 RESULT 计算成功之后**：jq 失败时不产生任何写副作用；同时使原地更新安全——`data` 为文件时结果已完整读入内存，覆盖同一路径不存在读写竞争；
+4. **原子写入三段式**：同目录随机名临时文件（保证同分区，替换为原子 rename）→ 写入 → 替换，每段失败均发 `::error::` 并由 `try`/`finally` 清理临时文件，目标在任何失败路径下保持原样；
+5. **格式保真**：写入内容由 `raw`/`options` 直接决定（保持合法 JSON 需 `raw: "false"`），不经 GITHUB_OUTPUT 的字符串往返；文件统一 UTF-8 无 BOM + LF 行尾；未指定 `output` 时行为与无此功能完全一致。
 
 ## 7. 遗留与演进
 

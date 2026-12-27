@@ -42,7 +42,7 @@ The string branch parses data twice (once for validation, once for execution). M
 
 ### 3.4 Multi-file support
 
-jq natively supports multiple input files (`jq filter a.json b.json`). `data` now accepts a newline-separated list of file paths (one per line, blank lines/indentation/CRLF tolerated), following the same principle as 3.1: string priority unchanged, and single-file invocations remain command-identical (implementation in `scripts/runjq.sh`).
+jq natively supports multiple input files (`jq filter a.json b.json`). `data` now accepts a newline-separated list of file paths (one per line, blank lines/indentation/CRLF tolerated), following the same principle as 3.1: string priority unchanged, and single-file invocations remain command-identical (implementation in `scripts/runjq.ps1`).
 
 ## 4. Boundary with parameter passing
 

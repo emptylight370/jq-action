@@ -4,7 +4,7 @@
 
 This is a **GitHub Action** (repo: `emptylight370/jq-action`) that wraps the `jq` command-line JSON processor. It accepts JSON data (either as a file path or inline JSON string) and a jq filter expression, then returns the processed result via `result` and `multiline` outputs. It can additionally write the result to a file via the `output` input (overwrite semantics; pointing `output` at the same path as `data` updates the file in-place).
 
-The action uses the `jq` version **preinstalled on the GitHub Actions runner** — it does not install jq itself. For the specific jq version, see the README of the corresponding runner image repository (e.g., [actions/runner-images](https://github.com/actions/runner-images)).
+The action uses the `jq` version and PowerShell 7 (`pwsh`) **preinstalled on the GitHub Actions runner** — it does not install either itself. For the specific jq version, see the README of the corresponding runner image repository (e.g., [actions/runner-images](https://github.com/actions/runner-images)).
 
 ## Development Commands
 
@@ -42,26 +42,28 @@ Note: mise tasks are **PowerShell scripts** (`.mise/tasks/*.ps1`, `#!/usr/bin/en
 
 ## Architecture
 
-This is a **GitHub Composite Action** (`runs.using: composite`), not a JavaScript or Docker action. There is no separate runtime, build step, or `node_modules` — the logic lives in a single bash script executed directly from the repo.
+This is a **GitHub Composite Action** (`runs.using: composite`), not a JavaScript or Docker action. There is no separate runtime, build step, or `node_modules` — the logic lives in a single PowerShell 7 script executed directly from the repo.
 
 ### `action.yml` (interface definition)
 
 1. Defines 6 inputs: `data` (required), `filter` (required), `raw` (default: `"true"`), `options` (optional), `output` (optional file path), `args` (optional JSON object → jq variables via `--argjson`)
 2. Defines 3 outputs: `result` (jq output, as-is single or multiline), `multiline` (boolean content line-count descriptor), `result-empty` (boolean, `true` when jq produced no output at all)
 3. Single `runjq` step; inputs are passed via `env` (`INPUT_DATA`, `INPUT_FILTER`, `INPUT_RAW`, `INPUT_OPTIONS`, `INPUT_OUTPUT`, `INPUT_ARGS`) rather than direct interpolation — this avoids shell injection/quoting issues
-4. The step body is a single line: `run: bash "${{ github.action_path }}/scripts/runjq.sh"`
+4. The step body is a single line: `run: '& "${{ github.action_path }}/scripts/runjq.ps1"'` with `shell: pwsh` (PowerShell 7 is preinstalled on all three runner platforms; `powershell` would be Windows PowerShell 5.1 and must not be used)
 
-### Core File: `scripts/runjq.sh`
+### Core File: `scripts/runjq.ps1`
 
-All action logic resides in this bash script (invoked via `github.action_path`, so it works both for `uses: ./` local references and pinned remote usage):
+All action logic resides in this pwsh script (invoked via `github.action_path`, so it works both for `uses: ./` local references and pinned remote usage):
 
-- Starts with `set -e -o pipefail` to mirror GitHub's default flags for `shell: bash` inline scripts — a child `bash script.sh` process does **not** inherit them
-- Unified `cleanup()` EXIT trap removes the stderr capture temp file and any in-flight output temp file
-- Validates input as either valid JSON string (`printf | jq .`) or existing file path (`[ -f ... ]`)
-- Normalizes `raw` with a `tr` pipeline (see Portability below), builds `JQ_ARGS` array (`-r` when raw; `options` split with `read -ra` to avoid glob expansion)
-- Captures jq stderr into a temp file: on failure it replays the full stderr and emits a `::error::` annotation with a ~200-char single-line summary; on success with non-empty stderr it emits a `::warning::`
-- If `INPUT_OUTPUT` is set: writes the result atomically (same-directory `mktemp` + `mv` rename), so a failed write never corrupts the target; `output == data` path is a safe in-place update because RESULT is already fully read into memory
-- Writes `result`/`multiline` to `$GITHUB_OUTPUT` using the heredoc delimiter strategy for multiline results
+- jq is invoked via `System.Diagnostics.Process` + `ArgumentList` — user input never passes through any shell parsing layer; arguments (including filters with quotes/spaces) are passed verbatim (Win32 escaping on Windows, direct `execve` on Unix)
+- stdin/stdout/stderr of the jq process are decoded as UTF-8 explicitly (`StandardOutputEncoding` etc.) — avoids the Windows console code-page trap
+- No `set -e` equivalent exists in pwsh: every failure path explicitly emits a `::error::` annotation and calls `exit 1` — missing a `$LASTEXITCODE`/exit-code check means silent success, so the error-path assert steps are the safety net
+- Validates input as either valid JSON string (`jq empty` probe via stdin) or existing file path (`Test-Path -LiteralPath -PathType Leaf`)
+- Normalizes `raw` by lowercasing and stripping all whitespace; builds the jq argument list (`-r` when raw; `options` split on whitespace — pwsh natively never globs arguments)
+- Captures jq stderr in memory (async read to avoid pipe-buffer deadlock): on failure it replays the full stderr (wrapped in `::stop-commands::`/resume so `::`-prefixed lines in arbitrary stderr are never executed as workflow commands) and emits a `::error::` annotation with an escaped ~200-char single-line summary; on success with non-empty stderr it emits a `::warning::`
+- If `INPUT_OUTPUT` is set: writes the result atomically (same-directory random-name temp file + `Move-Item -Force` rename), so a failed write never corrupts the target; `output == data` path is a safe in-place update because the result is already fully read into memory
+- Writes `result`/`multiline` to `$GITHUB_OUTPUT` using the heredoc delimiter strategy for multiline results, appended as UTF-8 without BOM with explicit LF endings
+- The whole body runs in a `try`/`finally`; the `finally` removes any in-flight output temp file
 
 ### Configuration Files
 
@@ -82,42 +84,38 @@ All action logic resides in this bash script (invoked via `github.action_path`, 
 
 ## Key Patterns
 
-### Portability: bash 3.2 compatibility (important)
+### Portability: pwsh version assumptions (important)
 
-macOS runners execute `shell: bash` with the system `/bin/bash`, which is **bash 3.2** (frozen by Apple's GPLv2 licensing). Ubuntu and Windows runners ship bash 5.x. Any bash 4.0+ feature will fail **silently** on macOS (e.g. `${var,,}` produces `bad substitution`, aborts the script, and the step may still be reported as success). Prohibited in `scripts/runjq.sh`:
+The script runs under `shell: pwsh` (PowerShell 7, .NET-based) which is version-consistent across all three runner platforms — the historical bash 3.2 portability constraints no longer apply. Current assumptions:
 
-- `${var,,}` / `${var^^}` case modification (use a `tr` pipeline)
-- Associative arrays (`declare -A`), `mapfile`/`readarray`, `coproc`, `|&`
-
-Test changes on all three OSes; the error-path assert steps are the safety net for silent regressions.
+- `ProcessStartInfo.StandardInputEncoding` requires .NET 5+ (pwsh 7.0+ is fine); runner images ship pwsh 7.4+
+- Do NOT switch to `shell: powershell` (Windows PowerShell 5.1): different default encodings (no-BOM files parsed as ANSI) and native-argument behaviors
+- pwsh has no `set -e`: every failure path must explicitly check the jq exit code and `exit 1`; rely on the error-path assert steps to catch silent regressions
+- Beware `-split` with a `, -1` limit — the comma makes the pattern+limit an array and silently disables splitting; use `String.Split()` when trailing empty segments must be preserved
 
 ### Multiline Output Handling
 
-GitHub Actions cannot directly output multiline strings. The output is **always** written in heredoc format regardless of content — runners do not append a trailing newline to heredoc bodies, so single- and multiline values are byte-identical to the former dual-mode behavior (implementation in `scripts/runjq.sh`):
+GitHub Actions cannot directly output multiline strings. The output is **always** written in heredoc format regardless of content — runners do not append a trailing newline to heredoc bodies, so single- and multiline values are byte-identical to the former dual-mode behavior (implementation in `scripts/runjq.ps1`):
 
-```bash
-DELIMITER="JQMULTILINE$$_${RANDOM}_$(date +%s)"
-printf 'result<<%s\n' "$DELIMITER" >> "$GITHUB_OUTPUT"
-printf '%s\n' "$RESULT" >> "$GITHUB_OUTPUT"
-printf '%s\n' "$DELIMITER" >> "$GITHUB_OUTPUT"
-IS_MULTILINE=false
-if [[ "$RESULT" = *$'\n'* ]]; then
-  IS_MULTILINE=true
-fi
-printf 'multiline=%s\n' "$IS_MULTILINE" >> "$GITHUB_OUTPUT"
+```powershell
+$Delimiter = "JQMULTILINE-$([guid]::NewGuid().ToString())"
+$IsMultiline = $Result.Contains("`n")
+$ResultEmpty = ($StdoutByteCount -eq 0)
+$OutputBlock = "result<<$Delimiter`n$Result`n$Delimiter`nmultiline=$IsMultiline`nresult-empty=$ResultEmpty`n"
+[System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, $OutputBlock, $Utf8)
 ```
 
-`multiline` is a pure content line-count descriptor (`true` ⟺ value contains a newline), not a format-selection hint — the unified contract for consumers is "always read via heredoc, never interpolate directly". `result-empty` (`true` ⟺ jq stdout was zero bytes) is written alongside and is mutually exclusive with `multiline=true`.
+The file is appended as UTF-8 without BOM with explicit LF endings, so the written bytes are identical on every platform. `multiline` is a pure content line-count descriptor (`true` ⟺ value contains a newline), not a format-selection hint — the unified contract for consumers is "always read via heredoc, never interpolate directly". `result-empty` (`true` ⟺ jq stdout was zero bytes) is written alongside and is mutually exclusive with `multiline=true`. Per the workflow-commands docs, the heredoc delimiter for arbitrary values uses a GUID (collision probability negligible). Annotation messages emitted as workflow commands are escaped per the documented rules (`%`→`%25`, CR→`%0D`, LF→`%0A`) so runner-side unescaping preserves the text verbatim.
 
-**Windows caveat**: on Windows runners (a) the preinstalled `jq.exe` writes CRLF line endings (C-runtime text mode), so `scripts/runjq.sh` normalizes jq stdout at capture time with `sed 's/\r$//'` — this strips only line-end CR and preserves data-carriage returns inside raw strings; and (b) the runner joins multiline output values with CRLF (`\r\n`, platform newline) — consumers comparing values must normalize line endings (e.g. `tr -d '\r'`) before exact matching. Single-line values are unaffected by (b).
+**Windows caveat**: on Windows runners (a) the preinstalled `jq.exe` writes CRLF line endings (C-runtime text mode), so `scripts/runjq.ps1` normalizes jq stdout at capture time — each line's trailing CR is stripped only at line ends (the equivalent of the former `sed 's/\r$//'`), preserving data-carriage returns inside raw strings; and (b) the runner joins multiline output values with CRLF (`\r\n`, platform newline) — consumers comparing values must normalize line endings (e.g. `tr -d '\r'`) before exact matching. Single-line values are unaffected by (b).
 
 ### Input Validation
 
-Input is validated by attempting to parse as JSON with `jq .`. If that fails, checks if it's a file path with `[ -f "$INPUT_DATA" ]`; otherwise errors out. The "JSON string first" priority means a file whose name is valid JSON would be treated as a string — an accepted edge case.
+Input is validated by attempting to parse as JSON with a `jq empty` probe (piping the whole `data` via stdin). If that fails, checks if it's a file path with `Test-Path -LiteralPath -PathType Leaf`; otherwise errors out. The "JSON string first" priority means a file whose name is valid JSON would be treated as a string — an accepted edge case. Whitespace-only `data` parses as an empty JSON stream (exit 0), landing in the string branch with `result-empty=true`.
 
 ### File Output
 
-`output` writes with overwrite semantics (no confirmation); in-place update is the documented pattern of passing the same path as `data`. File content follows `raw`/`options` — for valid JSON files users must set `raw: "false"` (documented in README). Writes are atomic via same-directory `mktemp` + `mv`, guarded by `::error::` annotations.
+`output` writes with overwrite semantics (no confirmation); in-place update is the documented pattern of passing the same path as `data`. File content follows `raw`/`options` — for valid JSON files users must set `raw: "false"` (documented in README). Writes are atomic via a same-directory random-name temp file + `Move-Item -Force`, guarded by `::error::` annotations. Files are written as UTF-8 without BOM with LF endings on every platform.
 
 ### jq Options
 

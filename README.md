@@ -110,4 +110,4 @@ See [test.yml](.github/workflows/test.yml) file. The outputs are in [actions](ht
 
 ## jq Version
 
-This action uses the `jq` version **preinstalled on the GitHub Actions runner** — it does not install jq itself. For the specific jq version, see the README of the corresponding runner image repository (e.g., [actions/runner-images](https://github.com/actions/runner-images)).
+This action uses the `jq` version and PowerShell 7 (`pwsh`) **preinstalled on the GitHub Actions runner** — it does not install either itself. For the specific jq version, see the README of the corresponding runner image repository (e.g., [actions/runner-images](https://github.com/actions/runner-images)).

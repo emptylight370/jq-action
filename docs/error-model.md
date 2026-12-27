@@ -18,8 +18,8 @@
 
 ## 3. 报告方式：`::error::` workflow annotation
 
-```bash
-echo "::error::jq command failed on JSON input"
+```powershell
+Write-Output '::error::jq command failed on JSON input'
 ```
 
 - annotation 会出现在 Checks/Annotations 面板，即使日志被折叠也能被发现——比裸 `echo` 到日志强；
@@ -27,25 +27,26 @@ echo "::error::jq command failed on JSON input"
 
 ## 4. 原版的盲区（演进动因）
 
-1. **错误定位弱**：`::error::` 只有场景类别，无 jq 错误详情——现已通过 stderr 临时文件捕获、完整回放与约 200 字符单行摘要注入 annotation 解决（见 `scripts/runjq.sh`）；
+1. **错误定位弱**：`::error::` 只有场景类别，无 jq 错误详情——现已通过 stderr 捕获、完整回放与约 200 字符单行摘要注入 annotation 解决（见 `scripts/runjq.ps1`）；
 2. **无失败路径测试**：错误分支是否真的失败，无自动化保障——测试编排引入预期失败用例（`continue-on-error` + 断言步骤，见 `.github/workflows/test.yml`）。该机制后来实际捕获了 macOS bash 3.2 的静默假失败（步骤被标记 success 但脚本主体未执行），证明其价值；
 3. **静默失败风险**：脚本在 `set -e` 语义下的中断若发生在写入 `GITHUB_OUTPUT` 之前，步骤可能以"零输出"收场——error-path 断言是对抗此类风险的最后一道网。
 
 ## 5. 现行实现的设计决策（stderr 捕获与摘要）
 
-原版盲区 1 的解决机制及设计理由（实现见 `scripts/runjq.sh`）：
+原版盲区 1 的解决机制及设计理由（实现见 `scripts/runjq.ps1`；早期 bash 版为临时文件落盘，pwsh 版简化为进程管道内存捕获）：
 
-1. **捕获到临时文件而非仅在失败时读取**：`2>"$STDERR_FILE"` 会吞掉 stderr 的实时输出——若只在失败分支读取，成功路径上的 jq 警告（如弃用提示）会被静默丢弃；落盘后失败路径可回放全文，成功路径检测非空则发 `::warning::`；
-2. **摘要限长 200 字符**：annotation 渲染为单行面板项，过长会被截断；200 字符足以容纳 jq 错误的定位信息（错误类型 + 行号 + 片段）。摘要用 `sed` 剔除空行并压缩空白——不用 `grep -v`，因其无匹配行时非零退出，在 `pipefail` 下会中断脚本；
-3. **mktemp 失败退化**：捕获失败时退化为 `/dev/null`（仅丢失摘要能力，不影响主流程），annotation 回退为 `(no stderr captured)` 兜底文案；
-4. **失败路径回放原文**：摘要受长度限制会损失多行错误（上下文行 + 指示箭头）的位置信息，故失败时先回放完整 stderr 到日志再发 annotation——annotation 用于快速定位，日志保留全部细节；
-5. **统一清理**：stderr 捕获文件与输出写入临时文件由同一 `cleanup()` EXIT trap 兜底，成功/失败路径均不残留。
+1. **stderr 全程捕获而非仅在失败时读取**：bash 版的 `2>"$STDERR_FILE"` 会吞掉 stderr 的实时输出——若只在失败分支读取，成功路径上的 jq 警告（如弃用提示）会被静默丢弃；全程捕获（pwsh 版异步读取防管道缓冲死锁）后，失败路径可回放全文，成功路径检测非空则发 `::warning::`；
+2. **摘要限长 200 字符**：annotation 渲染为单行面板项，过长会被截断；200 字符足以容纳 jq 错误的定位信息（错误类型 + 行号 + 片段）。摘要用正则合并空白（`[regex]::Replace($Text, '\s+', ' ')`）并截断——bash 版曾用 `sed` 剔除空行而非 `grep -v`，因后者无匹配行时非零退出，在 `pipefail` 下会中断脚本；
+3. **无落盘临时文件**：内存捕获消除了 bash 版 mktemp 捕获文件及其失败退化 `/dev/null` 的分支；stderr 为空时 annotation 回退为 `(no stderr captured)` 兜底文案；
+4. **消息按工作流命令规则转义**：annotation 消息经 `%`→`%25`、CR→`%0D`、LF→`%0A` 转义——runner 会反向还原，不转义时消息中的字面 `%0A` 等序列（jq 错误或含 `%` 的路径）会被错误还原为换行导致注解失真；
+5. **失败路径回放原文**：摘要受长度限制会损失多行错误（上下文行 + 指示箭头）的位置信息，故失败时先回放完整 stderr 到日志再发 annotation——annotation 用于快速定位，日志保留全部细节。回放前后以 `::stop-commands::<guid>` / `::<guid>::` 包裹（工作流命令文档的做法）：stderr 是任意内容，防止其中以 `::` 开头的行（如 `::add-mask::`）被 runner 当作命令执行（日志注入）；
+6. **统一清理**：bash 版由 `cleanup()` EXIT trap 兜底 stderr 捕获文件与输出写入临时文件；pwsh 版 stderr 已内存捕获，`try`/`finally` 仅移除输出写入的在途临时文件，成功/失败路径均不残留。
 
 ## 6. 错误分类与归属
 
-| 失败                        | 归属层   | 原版处理                             | 当前处理                                                   |
-| --------------------------- | -------- | ------------------------------------ | ---------------------------------------------------------- |
-| data 非法（非 JSON 非文件） | 输入校验 | `::error::` 固定文案                 | 同左（stderr 摘要仅覆盖 jq 执行失败）                      |
-| jq 编译/类型错误            | 执行层   | `::error::` 固定文案 + stderr 落日志 | annotation 含 stderr 摘要 + 完整回放                       |
-| 输出写入失败                | 输出层   | （未显式处理，依赖 `set -e`）        | `output` 输入：`mktemp`/`printf`/`mv` 三段显式 `::error::` |
-| 成功但 jq 有警告            | —        | 未区分                               | `::warning::` annotation                                   |
+| 失败                        | 归属层   | 原版处理                             | 当前处理                                                  |
+| --------------------------- | -------- | ------------------------------------ | --------------------------------------------------------- |
+| data 非法（非 JSON 非文件） | 输入校验 | `::error::` 固定文案                 | 同左（stderr 摘要仅覆盖 jq 执行失败）                     |
+| jq 编译/类型错误            | 执行层   | `::error::` 固定文案 + stderr 落日志 | annotation 含 stderr 摘要 + 完整回放                      |
+| 输出写入失败                | 输出层   | （未显式处理，依赖 `set -e`）        | `output` 输入：临时文件创建/写入/替换三段显式 `::error::` |
+| 成功但 jq 有警告            | —        | 未区分                               | `::warning::` annotation                                  |

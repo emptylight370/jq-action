@@ -11,13 +11,13 @@
 
 ## 2. 决策一：composite 而非 JS / Docker
 
-| 方案                         | 优点                                                 | 缺点                                                  | 结论                    |
-| ---------------------------- | ---------------------------------------------------- | ----------------------------------------------------- | ----------------------- |
-| **Composite + bash**（采纳） | 无构建步骤、无运行时、启动快（亚秒级）、仓库即发布物 | 逻辑受 bash 能力与 YAML 字符串约束                    | ✅ 采纳                 |
-| JavaScript (node24)          | 生态完善（@actions/core）、可测试性强                | 需要 dist 构建、Node 工具链，违背"零依赖轻量包装"定位 | ❌ 对本 action 体量过重 |
-| Docker                       | 环境完全可控（可固定 jq 版本）                       | 每次拉镜像的启动开销、Windows runner 支持差           | ❌ 成本不成比例         |
+| 方案                                               | 优点                                                 | 缺点                                                  | 结论                    |
+| -------------------------------------------------- | ---------------------------------------------------- | ----------------------------------------------------- | ----------------------- |
+| **Composite + pwsh 脚本**（采纳；基线时期为 bash） | 无构建步骤、无运行时、启动快（亚秒级）、仓库即发布物 | 逻辑受脚本能力与 YAML 字符串约束                      | ✅ 采纳                 |
+| JavaScript (node24)                                | 生态完善（@actions/core）、可测试性强                | 需要 dist 构建、Node 工具链，违背"零依赖轻量包装"定位 | ❌ 对本 action 体量过重 |
+| Docker                                             | 环境完全可控（可固定 jq 版本）                       | 每次拉镜像的启动开销、Windows runner 支持差           | ❌ 成本不成比例         |
 
-判决性论据：本 action 是"薄包装"——全部逻辑是构造一条 jq 命令并转发其输出，bash 足以承载；且 jq 恰好是三大平台 runner 的预装软件。
+判决性论据：本 action 是"薄包装"——全部逻辑是构造一条 jq 命令并转发其输出，脚本层足以承载；且 jq 与 PowerShell 7 恰好是三大平台 runner 的预装软件。
 
 ## 3. 决策二：依赖 runner 预装 jq（零安装）
 
@@ -27,10 +27,11 @@
 
 ## 4. 决策三：单 step 不拆分
 
-曾考虑拆分为"校验 → 执行 → 输出"多 step（日志分组更清晰），否决。理由：composite 的各 step 是独立 bash 进程，`JQ_ARGS` 数组、`RESULT`、stderr 捕获文件等内存状态跨 step 必须经 GITHUB_ENV/临时文件序列化，复杂度与失败点上升，收益只有日志分组。后续外置脚本（`scripts/runjq.sh`）保持了单 step 结构，验证了该判断。
+曾考虑拆分为"校验 → 执行 → 输出"多 step（日志分组更清晰），否决。理由：composite 的各 step 是独立进程，`JQ_ARGS` 数组、`RESULT`、stderr 捕获等内存状态跨 step 必须经 GITHUB_ENV/临时文件序列化，复杂度与失败点上升，收益只有日志分组。后续外置脚本（现为 `scripts/runjq.ps1`）保持了单 step 结构，验证了该判断。
 
 ## 5. 演进记录
 
-- 脚本从 action.yml 内联块外置至 `scripts/runjq.sh`（接口与架构不变），见 AGENTS.md；
-- macOS 系统 bash 3.2 的可移植性约束在此架构下成为硬性规则，详见 AGENTS.md "Portability" 章节；
-- `shell: bash` 的默认 flag（`-e -o pipefail`）只作用于 runner 生成的外层脚本，外置脚本需自行声明——见外置迁移的实现记录。
+- 脚本从 action.yml 内联块外置至 `scripts/runjq.sh`（接口与架构不变；后随 pwsh 迁移更名为 `scripts/runjq.ps1`），见 AGENTS.md；
+- ~~macOS 系统 bash 3.2 的可移植性约束在此架构下成为硬性规则~~——已随 pwsh 迁移移除，详见 AGENTS.md "Portability" 章节；
+- ~~`shell: bash` 的默认 flag（`-e -o pipefail`）只作用于 runner 生成的外层脚本，外置脚本需自行声明~~——外置迁移时期的实现记录；
+- 2026-12：调用脚本迁移至 pwsh（`scripts/runjq.ps1`，`shell: pwsh`）。三平台 runner 均预装 PowerShell 7，bash 3.2 可移植性约束随之移除；jq 经 `Process` + `ArgumentList` 直接调起、stdin/stdout/stderr 显式 UTF-8，不经任何 shell 解析层。composite 单 step 决策不变。
