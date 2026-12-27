@@ -11,6 +11,14 @@ Run jq command in GitHub Actions and return process result.
 
 ---
 
+> ### Upgrading from v2 to v3
+>
+> v3 runs on PowerShell 7 (`shell: pwsh`) with the inputs/outputs contract unchanged from v2. Before updating, verify that:
+>
+> - GitHub-hosted runners (ubuntu / macos / windows-latest) all ship pwsh 7 preinstalled — no action needed
+> - Self-hosted runners have PowerShell 7 installed (Windows PowerShell 5.1 is not supported)
+> - Step duration increases slightly (pwsh startup overhead, sub-second); output behavior is unchanged
+
 ## Inputs
 
 | Name      | Required | Type                 | Default | Description                                                                                                                                                                                                                                                      |

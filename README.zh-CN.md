@@ -11,6 +11,16 @@
 
 ---
 
+> ### 从 v2 升级到 v3
+>
+> v3 使用 PowerShell 7（`shell: pwsh`）执行，inputs/outputs 契约与 v2 一致。更新前请确认：
+>
+> - GitHub 托管 runner（ubuntu / macos / windows-latest）均预装 pwsh 7，无需任何操作
+> - 自托管 runner 必须预装 PowerShell 7（不支持 Windows PowerShell 5.1）
+> - 运行时长略有增加（pwsh 启动开销，亚秒级），输出行为不变
+
+---
+
 ## 输入参数
 
 | 参数名    | 必需  | 类型                | 默认值 | 描述                                                                                                                                                                                    |

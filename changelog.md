@@ -1,4 +1,14 @@
-## [2.0.1](https://github.com/emptylight370/jq-action/compare/v2.0.0...2.0.1) (2026-12-10)
+## [3.0.0](https://github.com/emptylight370/jq-action/compare/v2.0.1...3.0.0) (2026-12-27)
+
+### 🐛 Bug Fixes | 问题修复
+
+- 布尔值强制小写 ([a3c6ee2](https://github.com/emptylight370/jq-action/commit/a3c6ee2128ba22fc56c452ba8fafcc6d35e3398b))
+
+### 🔨 Refactor | 重构
+
+- **(action)** 将运行脚本从 bash 迁移至 pwsh ([8c4c234](https://github.com/emptylight370/jq-action/commit/8c4c23426eaa5ebc735c90a1edc29fc55a2eeb49))
+
+## [2.0.1](https://github.com/emptylight370/jq-action/compare/v2.0.0...v2.0.1) (2026-12-10)
 
 ### 🐛 Bug Fixes | 问题修复
 
