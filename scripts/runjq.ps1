@@ -229,7 +229,11 @@ try {
   $Delimiter = "JQMULTILINE-$([guid]::NewGuid().ToString())"
   $IsMultiline = $Result.Contains("`n")
   $ResultEmpty = ($StdoutByteCount -eq 0)
-  $OutputBlock = "result<<$Delimiter`n$Result`n$Delimiter`nmultiline=$IsMultiline`nresult-empty=$ResultEmpty`n"
+  # 布尔值强制小写：PowerShell 对 bool 插值渲染为 "True"/"False"，
+  # 而 outputs 契约（README/测试断言/消费者）是小写 "true"/"false"（bash 版 printf 即小写）
+  $MultilineText = if ($IsMultiline) { 'true' } else { 'false' }
+  $ResultEmptyText = if ($ResultEmpty) { 'true' } else { 'false' }
+  $OutputBlock = "result<<$Delimiter`n$Result`n$Delimiter`nmultiline=$MultilineText`nresult-empty=$ResultEmptyText`n"
   [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, $OutputBlock, $Utf8)
 } finally {
   if ($TmpTarget -and (Test-Path -LiteralPath $TmpTarget -PathType Leaf)) {

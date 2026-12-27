@@ -101,7 +101,10 @@ GitHub Actions cannot directly output multiline strings. The output is **always*
 $Delimiter = "JQMULTILINE-$([guid]::NewGuid().ToString())"
 $IsMultiline = $Result.Contains("`n")
 $ResultEmpty = ($StdoutByteCount -eq 0)
-$OutputBlock = "result<<$Delimiter`n$Result`n$Delimiter`nmultiline=$IsMultiline`nresult-empty=$ResultEmpty`n"
+# bool interpolation renders as "True"/"False" — outputs contract requires lowercase
+$MultilineText = if ($IsMultiline) { 'true' } else { 'false' }
+$ResultEmptyText = if ($ResultEmpty) { 'true' } else { 'false' }
+$OutputBlock = "result<<$Delimiter`n$Result`n$Delimiter`nmultiline=$MultilineText`nresult-empty=$ResultEmptyText`n"
 [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, $OutputBlock, $Utf8)
 ```
 
